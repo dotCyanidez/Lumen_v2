@@ -80,6 +80,13 @@ export class UIManager {
     this.hudBossStackEl = document.getElementById('hud-boss-stack');
     this._bossBarSig = '';
     this._bossBarNodes = [];
+    this.hudBuffsEl = document.getElementById('hud-buffs');
+    this._lastBuffSig = '';
+    this.ascensionRibbonEl = document.getElementById('ascension-ribbon');
+    this.ascensionTagEl = document.getElementById('ascension-ribbon-tag');
+    this.ascensionTitleEl = document.getElementById('ascension-ribbon-title');
+    this.ascensionSubEl = document.getElementById('ascension-ribbon-sub');
+    this.ascensionTimeout = null;
 
     // Title & Sanctuary elements
     this.titleHighscorePill = document.getElementById('title-highscore-pill');
@@ -1099,6 +1106,8 @@ export class UIManager {
     if (state !== GAME_STATES.PLAYING) {
       this.hudMixerPopover?.classList.add('hidden');
       this.hudBossStackEl?.classList.add('hidden');
+      this.hudBuffsEl?.classList.add('hidden');
+      this.ascensionRibbonEl?.classList.add('hidden');
       document.getElementById('hud-dev-actions')?.classList.add('hidden');
     }
 
@@ -1457,6 +1466,7 @@ export class UIManager {
       abilityRanks = null,
       minimap = null,
       bosses = null,
+      buffs = null,
     }
   ) {
     if (
@@ -1520,6 +1530,49 @@ export class UIManager {
     if (bosses !== null) {
       this._syncBossBars(bosses);
     }
+
+    if (buffs !== null) {
+      this._syncHudBuffs(buffs);
+    }
+  }
+
+  _syncHudBuffs(buffs = []) {
+    if (!this.hudBuffsEl) return;
+    if (!buffs || buffs.length === 0) {
+      if (this._lastBuffSig !== '') {
+        this._lastBuffSig = '';
+        this.hudBuffsEl.innerHTML = '';
+        this.hudBuffsEl.classList.add('hidden');
+      }
+      return;
+    }
+    const sig = buffs.map((b) => `${b.id}:${b.label}:${b.val || ''}:${b.tone || 'cyan'}`).join('|');
+    if (sig === this._lastBuffSig) return;
+    this._lastBuffSig = sig;
+    this.hudBuffsEl.innerHTML = '';
+    for (const b of buffs) {
+      const pill = document.createElement('div');
+      pill.className = `hud-buff-pill is-${b.tone || 'cyan'}`;
+      pill.innerHTML = `<span class="hud-buff-label">${b.label}</span>${b.val ? `<strong class="hud-buff-val">${b.val}</strong>` : ''}`;
+      this.hudBuffsEl.appendChild(pill);
+    }
+    this.hudBuffsEl.classList.remove('hidden');
+  }
+
+  showAscensionRibbon({ tag = '✦ ASCENDED', title = '', sub = '', tone = 'cyan' } = {}) {
+    if (!this.ascensionRibbonEl) return;
+    if (this.ascensionTimeout) window.clearTimeout(this.ascensionTimeout);
+    this.ascensionRibbonEl.className = `ascension-ribbon is-${tone}`;
+    if (this.ascensionTagEl) this.ascensionTagEl.textContent = tag;
+    if (this.ascensionTitleEl) this.ascensionTitleEl.textContent = title;
+    if (this.ascensionSubEl) {
+      this.ascensionSubEl.textContent = sub;
+      this.ascensionSubEl.classList.toggle('hidden', !sub);
+    }
+    void this.ascensionRibbonEl.offsetWidth;
+    this.ascensionTimeout = window.setTimeout(() => {
+      this.ascensionRibbonEl?.classList.add('hidden');
+    }, 2800);
   }
 
   _syncBossBars(bosses = []) {

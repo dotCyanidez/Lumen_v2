@@ -19,13 +19,13 @@
       href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Outfit:wght@300;400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <script type="module" crossorigin src="./assets/index-DdxKUgwE.js"></script>
+    <script type="module" crossorigin src="./assets/index-Blyp7-co.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/CanvasPool-DQSZBxHu.js">
     <link rel="modulepreload" crossorigin href="./assets/canvasUtils-7QIGaAgM.js">
     <link rel="modulepreload" crossorigin href="./assets/RenderTargetSystem-DQSvvXe_.js">
     <link rel="modulepreload" crossorigin href="./assets/getTextureBatchBindGroup-C4I2IA-a.js">
     <link rel="modulepreload" crossorigin href="./assets/getTexelRangeRects-BPGwi4gP.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-7_C6KpJf.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-CFF6qsOi.css">
   </head>
   <body>
     <div id="game-root">
@@ -66,6 +66,7 @@
               <div id="hud-dashes" class="dash-row"></div>
             </div>
             <div id="hud-loadout" class="loadout-strip loadout-strip--hud hidden" aria-label="Equipped abilities"></div>
+            <div id="hud-buffs" class="hud-buffs hidden" aria-label="Active buffs"></div>
           </div>
 
           <div class="hud-center">
@@ -138,6 +139,13 @@
         <div id="phase-banner" class="phase-banner hidden" aria-live="polite">
           <div id="phase-banner-sub" class="phase-banner-sub">RESONANCE RISES</div>
           <div id="phase-banner-title" class="phase-banner-title">DEEP CURRENTS</div>
+        </div>
+
+        <!-- Non-blocking Ascension / Synergy / Shrine Ribbon -->
+        <div id="ascension-ribbon" class="ascension-ribbon hidden" aria-live="polite">
+          <span id="ascension-ribbon-tag" class="ascension-ribbon-tag"></span>
+          <strong id="ascension-ribbon-title" class="ascension-ribbon-title"></strong>
+          <span id="ascension-ribbon-sub" class="ascension-ribbon-sub"></span>
         </div>
 
         <!-- Touch Dash Trigger (shown automatically when touch input is used or coarse pointer) -->

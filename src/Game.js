@@ -771,6 +771,7 @@ export class LumenGame {
     this.shrines?.reset();
     this.activeShrine = null;
     this.shrineFrenzyTimer = 0;
+    this.shrinesClaimed = 0;
     this.enemies.reset();
     this.abilities.reset();
     this.particles.clearAll();
@@ -1282,6 +1283,12 @@ export class LumenGame {
       if (!prevIds.has(s.id)) {
         this.audio.playSynergyUnlock();
         this._triggerShockwave(this.player.x, this.player.y, 0.78);
+        this.ui.showAscensionRibbon({
+          tag: '✦ SYNERGY UNLOCKED',
+          title: s.name.toUpperCase(),
+          sub: s.desc || '',
+          tone: 'cyan',
+        });
         this._callout(
           this.player.x,
           this.player.y - 78,
@@ -1695,6 +1702,12 @@ export class LumenGame {
       if (evo) {
         const tag = nextRank === 10 ? '✦ SUPERNOVA' : '★ ASCENDED';
         this.audio.playAscensionStinger(nextRank);
+        this.ui.showAscensionRibbon({
+          tag: nextRank === 10 ? '✦ LV 10 SUPERNOVA' : '★ LV 5 AWAKENING',
+          title: evo.name.toUpperCase(),
+          sub: blessing.name,
+          tone: nextRank === 10 ? 'gold' : 'cyan',
+        });
         this._callout(this.player.x, this.player.y - 58, `${tag}: ${evo.name.toUpperCase()}!`, '#9efff5', 1.15);
       }
       if (nextRank >= 10) {
@@ -1915,7 +1928,6 @@ export class LumenGame {
     const phase = PHASES[this.currentPhaseIndex];
     const damageReport = this.abilities.getDamageReport();
     const topEntry = damageReport?.entries?.[0] || null;
-    const totalDmg = damageReport?.totalDamage || 0;
     const result = storage.recordRun({
       score: finalScore,
       time: this.survivalTime,
@@ -1930,8 +1942,8 @@ export class LumenGame {
         phaseCode: phase.code,
         overdriveTier: this.overdriveTier,
         abilities: Array.from(this.abilityRanks.entries()).sort((a, b) => b[1] - a[1]),
-        topAbilityId: topEntry?.id || '',
-        topAbilityShare: topEntry && totalDmg > 0 ? Math.round((topEntry.damage / totalDmg) * 100) : 0,
+        topAbilityId: topEntry?.abilityId || '',
+        topAbilityShare: topEntry?.pct || 0,
       },
     });
     this.ui.setGameState(GAME_STATES.GAMEOVER, {
@@ -2497,6 +2509,13 @@ export class LumenGame {
           },
           onClaim: (s) => this._onClaimShrine(s),
         });
+        this.shrines.drawBossPointers(
+          this.enemies.enemies,
+          this.cameraX,
+          this.cameraY,
+          this.width,
+          this.height
+        );
         this.activeShrine = this.shrines.activeShrine;
       }
 
@@ -2629,6 +2648,7 @@ export class LumenGame {
           shrine: this.activeShrine || null,
         },
         bosses: this._collectActiveBossBars(),
+        buffs: this._collectActiveHudBuffs(),
       });
     } else if (this.state === GAME_STATES.DYING || this.state === GAME_STATES.GAMEOVER) {
       this.cameraX = this.player.x;
@@ -2796,10 +2816,17 @@ export class LumenGame {
 
   _onClaimShrine(shrine) {
     const t = shrine.type;
+    this.shrinesClaimed = (this.shrinesClaimed || 0) + 1;
     this.audio.playAscensionStinger(5);
     this.particles.emitPrismBurst(shrine.x, shrine.y);
     this._triggerShockwave(shrine.x, shrine.y, 0.9);
     this.shakeTrauma = Math.min(1, this.shakeTrauma + 0.35);
+    this.ui.showAscensionRibbon({
+      tag: '✦ SHRINE CLAIMED',
+      title: t.name,
+      sub: t.shortLabel,
+      tone: t.id === 'solar' ? 'gold' : t.id === 'reliquary' ? 'violet' : 'cyan',
+    });
 
     if (t.id === 'solar') {
       const healAmt = Math.round(this.player.maxHealth * 0.45);
@@ -2854,15 +2881,17 @@ export class LumenGame {
       if (e.kind === 'core') {
         const cur = Math.max(0, Math.ceil(e.shields || 0));
         const max = Math.max(1, Math.ceil(e.maxShields || 1));
+        const petals = typeof e.getPetalCount === 'function' ? e.getPetalCount() : 0;
+        const maxPetals = typeof e.getTotalPetalSlots === 'function' ? e.getTotalPetalSlots() : 3;
         out.push({
           id: `core_${e.id || i}`,
           tone: 'core',
           title: '✦ ECLIPSE CORE',
           sub: this.overdriveTier > 0 ? `OVERDRIVE +${this.overdriveTier}` : 'APEX BOSS',
           ratio: cur / max,
-          hpText: `${e.shieldPips ?? 0}/${e.maxShieldPips ?? 3} PETALS · ${cur.toLocaleString()}`,
-          petals: e.shieldPips ?? 0,
-          maxPetals: e.maxShieldPips ?? 3,
+          hpText: `${petals}/${maxPetals} PETALS · ${cur.toLocaleString()}`,
+          petals,
+          maxPetals,
         });
       } else if (e.isElite) {
         const cur = Math.max(0, Math.ceil(e.hp || 0));
@@ -2882,6 +2911,43 @@ export class LumenGame {
       if (out.length >= 3) break;
     }
     return out;
+  }
+
+  _collectActiveHudBuffs() {
+    const buffs = [];
+    if (this.shrineFrenzyTimer > 0.05) {
+      buffs.push({
+        id: 'frenzy',
+        label: '✦ SOLAR FRENZY',
+        val: `${this.shrineFrenzyTimer.toFixed(1)}s`,
+        tone: 'gold',
+      });
+    }
+    if (this.phoenixEmpowerTimer > 0.05) {
+      buffs.push({
+        id: 'phoenix',
+        label: '🔥 PHOENIX SURGE',
+        val: `${this.phoenixEmpowerTimer.toFixed(1)}s`,
+        tone: 'rose',
+      });
+    }
+    if (this.aegisWardReady) {
+      buffs.push({
+        id: 'aegis',
+        label: '◈ AEGIS WARD',
+        val: 'READY',
+        tone: 'cyan',
+      });
+    }
+    if ((this.purgeChainCount || 0) >= 10 && this.purgeChainTimer > 0.05) {
+      buffs.push({
+        id: 'chain',
+        label: '✧ RESONANCE',
+        val: `×${this.purgeChainCount}`,
+        tone: this.purgeChainCount >= 35 ? 'gold' : 'violet',
+      });
+    }
+    return buffs;
   }
 }
 

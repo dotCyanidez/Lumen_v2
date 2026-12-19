@@ -87,6 +87,33 @@ const PICKUP_CATALOG = [
     tag: 'META CURRENCY',
     desc: 'Dropped by Overdrive Waves (+30 LUM) and Eclipse Cores (2× 33 LUM) for Sanctuary upgrades.',
   },
+  {
+    id: 'shrine_solar',
+    name: 'Solar Sanctum',
+    tint: 0xffe599,
+    accent: 0xffffff,
+    scale: 0.82,
+    tag: 'MAP SHRINE',
+    desc: 'Hold inside its astrolabe ring for 2.6s to restore 45% HP, refill Solar Dash, and trigger 6.5s Solar Frenzy (+35% dmg & haste).',
+  },
+  {
+    id: 'shrine_magnet',
+    name: 'Astral Obelisk',
+    tint: 0x5df7eb,
+    accent: 0xffe699,
+    scale: 0.82,
+    tag: 'MAP SHRINE',
+    desc: 'Hold inside its ring for 2.6s to magnetize every Mote, Star, Prism & Shard across the entire arena + +30 LUM.',
+  },
+  {
+    id: 'shrine_reliquary',
+    name: 'Tarot Reliquary',
+    tint: 0xd79cff,
+    accent: 0xffe699,
+    scale: 0.82,
+    tag: 'MAP SHRINE',
+    desc: 'Hold inside its ring for 2.6s to claim an instant Bonus Tarot Card Draft + +20 LUM.',
+  },
 ];
 
 const hexStr = (num) => `#${(num ?? 0x5ff7eb).toString(16).padStart(6, '0')}`;
@@ -586,7 +613,7 @@ function setupPickupsScene() {
     glow.alpha = 0.48;
 
     const tex =
-      p.id === 'prism' || p.id === 'shard'
+      p.id === 'prism' || p.id === 'shard' || p.id.startsWith('shrine_')
         ? textures.diamond
         : p.id === 'star'
           ? textures.sparkStar
@@ -613,7 +640,7 @@ function setupPickupsScene() {
 
 function renderPickupsUI() {
   const p = PICKUP_CATALOG.find((x) => x.id === state.selectedPickup) || PICKUP_CATALOG[0];
-  titleEl.textContent = 'Pickups & World Collectibles (5)';
+  titleEl.textContent = `Pickups, Shrines & Collectibles (${PICKUP_CATALOG.length})`;
   controlsEl.innerHTML = '';
   detailEl.innerHTML = `
     <div class="detail-head">

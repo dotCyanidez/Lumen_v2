@@ -4255,3 +4255,128 @@ button.loadout-chip.is-inspected {
     flex-direction: column;
   }
 }
+
+/* =========================================================
+   HUD BUFF STRIP & ASCENSION / SYNERGY RIBBON
+   ========================================================= */
+.hud-buffs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.36rem;
+  margin-top: 0.18rem;
+  max-width: 19rem;
+}
+
+.hud-buff-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  padding: 0.2rem 0.52rem;
+  border-radius: 999px;
+  background: rgba(8, 16, 36, 0.78);
+  border: 1px solid rgba(93, 247, 235, 0.42);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.36);
+  backdrop-filter: blur(8px);
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #bdfef8;
+  white-space: nowrap;
+}
+
+.hud-buff-pill.is-gold {
+  border-color: rgba(255, 220, 120, 0.62);
+  color: #ffeaa3;
+  box-shadow: 0 4px 16px rgba(255, 206, 110, 0.18);
+}
+
+.hud-buff-pill.is-violet {
+  border-color: rgba(215, 156, 255, 0.55);
+  color: #ebd0ff;
+}
+
+.hud-buff-pill.is-rose {
+  border-color: rgba(255, 118, 152, 0.58);
+  color: #ffc2d4;
+}
+
+.hud-buff-val {
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+}
+
+.ascension-ribbon {
+  position: fixed;
+  top: max(10.8rem, calc(env(safe-area-inset-top) + 10rem));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.48rem 1.25rem;
+  border-radius: 999px;
+  background: linear-gradient(165deg, rgba(10, 22, 46, 0.88), rgba(5, 10, 24, 0.94));
+  border: 1px solid rgba(93, 247, 235, 0.52);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52), 0 0 28px rgba(93, 247, 235, 0.22);
+  backdrop-filter: blur(12px);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  pointer-events: none;
+  z-index: 18;
+  animation: ribbonPop 2.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ascension-ribbon.is-gold {
+  border-color: rgba(255, 220, 125, 0.72);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.54), 0 0 32px rgba(255, 206, 110, 0.28);
+}
+
+.ascension-ribbon.is-violet {
+  border-color: rgba(215, 156, 255, 0.66);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52), 0 0 28px rgba(196, 120, 255, 0.24);
+}
+
+.ascension-ribbon-tag {
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: #7df9ee;
+  white-space: nowrap;
+}
+
+.ascension-ribbon.is-gold .ascension-ribbon-tag {
+  color: #ffe699;
+}
+
+.ascension-ribbon.is-violet .ascension-ribbon-tag {
+  color: #e4b8ff;
+}
+
+.ascension-ribbon-title {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.ascension-ribbon-sub {
+  font-size: 0.62rem;
+  color: rgba(210, 234, 248, 0.8);
+  white-space: nowrap;
+}
+
+@keyframes ribbonPop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -10px) scale(0.94);
+  }
+  12%,
+  82% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -8px) scale(0.97);
+  }
+}

@@ -60,6 +60,7 @@
               <div id="hud-dashes" class="dash-row"></div>
             </div>
             <div id="hud-loadout" class="loadout-strip loadout-strip--hud hidden" aria-label="Equipped abilities"></div>
+            <div id="hud-buffs" class="hud-buffs hidden" aria-label="Active buffs"></div>
           </div>
 
           <div class="hud-center">
@@ -132,6 +133,13 @@
         <div id="phase-banner" class="phase-banner hidden" aria-live="polite">
           <div id="phase-banner-sub" class="phase-banner-sub">RESONANCE RISES</div>
           <div id="phase-banner-title" class="phase-banner-title">DEEP CURRENTS</div>
+        </div>
+
+        <!-- Non-blocking Ascension / Synergy / Shrine Ribbon -->
+        <div id="ascension-ribbon" class="ascension-ribbon hidden" aria-live="polite">
+          <span id="ascension-ribbon-tag" class="ascension-ribbon-tag"></span>
+          <strong id="ascension-ribbon-title" class="ascension-ribbon-title"></strong>
+          <span id="ascension-ribbon-sub" class="ascension-ribbon-sub"></span>
         </div>
 
         <!-- Touch Dash Trigger (shown automatically when touch input is used or coarse pointer) -->

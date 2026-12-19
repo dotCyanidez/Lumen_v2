@@ -251,4 +251,50 @@ export class CelestialShrineManager {
       .fill({ color: s.colorHex, alpha: 0.92 * pulse })
       .stroke({ width: 1.5, color: 0xffffff, alpha: 0.85 * pulse });
   }
+
+  /** Draws subtle edge chevrons for off-screen Eclipse Core / Elites. */
+  drawBossPointers(enemies, camX, camY, viewW, viewH) {
+    if (!enemies || enemies.length === 0) return;
+    const g = this.pointerGfx;
+    const margin = 44;
+    const halfW = viewW * 0.5 - 48;
+    const halfH = viewH * 0.5 - 60;
+    const pulse = 0.72 + Math.sin(this.time * 6.4) * 0.28;
+
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i];
+      if (!e || e.dead || (e.kind !== 'core' && !e.isElite)) continue;
+      const sx = e.x - camX + viewW * 0.5;
+      const sy = e.y - camY + viewH * 0.5;
+      if (sx >= margin && sx <= viewW - margin && sy >= margin && sy <= viewH - margin) {
+        continue;
+      }
+
+      const angle = Math.atan2(sy - viewH * 0.5, sx - viewW * 0.5);
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      const scale = Math.min(
+        Math.abs(cos) > 0.001 ? halfW / Math.abs(cos) : 9999,
+        Math.abs(sin) > 0.001 ? halfH / Math.abs(sin) : 9999
+      );
+      const px = viewW * 0.5 + cos * scale;
+      const py = viewH * 0.5 + sin * scale;
+      const col = e.kind === 'core' ? 0xffbe55 : e.kind === 'harbinger' ? 0xe07aff : 0xff5a82;
+
+      const tipX = px + cos * 12;
+      const tipY = py + sin * 12;
+      const leftX = px + Math.cos(angle + 2.4) * 10;
+      const leftY = py + Math.sin(angle + 2.4) * 10;
+      const rightX = px + Math.cos(angle - 2.4) * 10;
+      const rightY = py + Math.sin(angle - 2.4) * 10;
+
+      g.circle(px, py, 11).fill({ color: col, alpha: 0.16 * pulse });
+      g.moveTo(tipX, tipY)
+        .lineTo(leftX, leftY)
+        .lineTo(rightX, rightY)
+        .closePath()
+        .fill({ color: col, alpha: 0.9 * pulse })
+        .stroke({ width: 1.3, color: 0xffffff, alpha: 0.8 * pulse });
+    }
+  }
 }

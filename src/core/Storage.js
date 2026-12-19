@@ -749,7 +749,7 @@ class StorageService {
     const historyEntry = {
       ts: Date.now(),
       score: cleanScore,
-      time: Math.max(0, Math.round(time || 0)),
+      time: Math.max(0, Math.floor(time || 0)),
       mode,
       diffId: diffFx?.id || 'normal',
       diffName: diffFx?.name || 'Normal',
