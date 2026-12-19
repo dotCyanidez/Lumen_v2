@@ -133,6 +133,28 @@ export function renderMinimap(canvas, ctx, m) {
     }
   }
 
+  // Celestial Shrine beacon (if active)
+  if (m.shrine) {
+    const shx = pad + m.shrine.x * sx;
+    const shy = pad + m.shrine.y * sy;
+    const shCss = m.shrine.cssColor || '#ffe599';
+    ctx.strokeStyle = shCss;
+    ctx.lineWidth = 1.6;
+    ctx.globalAlpha = 0.72;
+    ctx.beginPath();
+    ctx.arc(shx, shy, 7.2, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = shCss;
+    ctx.beginPath();
+    ctx.moveTo(shx, shy - 5.2);
+    ctx.lineTo(shx + 5.2, shy);
+    ctx.lineTo(shx, shy + 5.2);
+    ctx.lineTo(shx - 5.2, shy);
+    ctx.closePath();
+    ctx.fill();
+  }
+
   // Spirit (Player) marker
   const px = pad + m.playerX * sx;
   const py = pad + m.playerY * sy;

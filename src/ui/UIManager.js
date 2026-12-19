@@ -77,6 +77,9 @@ export class UIManager {
     this.hudMinimap = document.getElementById('hud-minimap');
     this.hudMinimapCanvas = document.getElementById('hud-minimap-canvas');
     this.hudMinimapCtx = this.hudMinimapCanvas ? this.hudMinimapCanvas.getContext('2d') : null;
+    this.hudBossStackEl = document.getElementById('hud-boss-stack');
+    this._bossBarSig = '';
+    this._bossBarNodes = [];
 
     // Title & Sanctuary elements
     this.titleHighscorePill = document.getElementById('title-highscore-pill');
@@ -1095,6 +1098,7 @@ export class UIManager {
   setGameState(state, info = {}) {
     if (state !== GAME_STATES.PLAYING) {
       this.hudMixerPopover?.classList.add('hidden');
+      this.hudBossStackEl?.classList.add('hidden');
       document.getElementById('hud-dev-actions')?.classList.add('hidden');
     }
 
@@ -1452,6 +1456,7 @@ export class UIManager {
       expToNext = 45,
       abilityRanks = null,
       minimap = null,
+      bosses = null,
     }
   ) {
     if (
@@ -1510,6 +1515,95 @@ export class UIManager {
 
     if (minimap) {
       renderMinimap(this.hudMinimapCanvas, this.hudMinimapCtx, minimap);
+    }
+
+    if (bosses !== null) {
+      this._syncBossBars(bosses);
+    }
+  }
+
+  _syncBossBars(bosses = []) {
+    if (!this.hudBossStackEl) return;
+    if (!bosses || bosses.length === 0) {
+      if (this._bossBarSig !== '') {
+        this._bossBarSig = '';
+        this._bossBarNodes = [];
+        this.hudBossStackEl.innerHTML = '';
+        this.hudBossStackEl.classList.add('hidden');
+      }
+      return;
+    }
+
+    const sig = bosses.map((b) => `${b.id}:${b.tone}:${b.maxPetals || 0}`).join('|');
+    if (sig !== this._bossBarSig) {
+      this._bossBarSig = sig;
+      this._bossBarNodes = [];
+      this.hudBossStackEl.innerHTML = '';
+      this.hudBossStackEl.classList.toggle('is-twin', bosses.length >= 2);
+      for (const b of bosses) {
+        const card = document.createElement('div');
+        card.className = `hud-boss-bar is-${b.tone || 'core'}`;
+
+        const head = document.createElement('div');
+        head.className = 'hud-boss-head';
+
+        const titleWrap = document.createElement('div');
+        titleWrap.className = 'hud-boss-title-wrap';
+        const titleEl = document.createElement('span');
+        titleEl.className = 'hud-boss-title';
+        titleEl.textContent = b.title;
+        titleWrap.appendChild(titleEl);
+        if (b.sub) {
+          const subEl = document.createElement('span');
+          subEl.className = 'hud-boss-sub';
+          subEl.textContent = b.sub;
+          titleWrap.appendChild(subEl);
+        }
+
+        const hpEl = document.createElement('span');
+        hpEl.className = 'hud-boss-hp';
+        head.append(titleWrap, hpEl);
+
+        const track = document.createElement('div');
+        track.className = 'hud-boss-track';
+        const fill = document.createElement('div');
+        fill.className = 'hud-boss-fill';
+        track.appendChild(fill);
+
+        let petalPips = [];
+        if (b.maxPetals > 0) {
+          const pipsRow = document.createElement('div');
+          pipsRow.className = 'hud-boss-petals';
+          for (let i = 0; i < b.maxPetals; i++) {
+            const pip = document.createElement('span');
+            pip.className = 'hud-boss-petal';
+            pipsRow.appendChild(pip);
+            petalPips.push(pip);
+          }
+          card.append(head, track, pipsRow);
+        } else {
+          card.append(head, track);
+        }
+
+        this.hudBossStackEl.appendChild(card);
+        this._bossBarNodes.push({ fill, hpEl, petalPips });
+      }
+      this.hudBossStackEl.classList.remove('hidden');
+    }
+
+    for (let i = 0; i < bosses.length; i++) {
+      const b = bosses[i];
+      const node = this._bossBarNodes[i];
+      if (!node) continue;
+      const ratio = Math.max(0, Math.min(1, b.ratio || 0));
+      node.fill.style.transform = `scaleX(${ratio})`;
+      node.hpEl.textContent = b.hpText || '';
+      if (node.petalPips.length > 0) {
+        const activePetals = b.petals || 0;
+        for (let p = 0; p < node.petalPips.length; p++) {
+          node.petalPips[p].classList.toggle('is-intact', p < activePetals);
+        }
+      }
     }
   }
 

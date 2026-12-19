@@ -47,6 +47,7 @@ import { createTextures } from './graphics/TextureFactory.js';
 import { MetaProfileModel } from './models/MetaProfileModel.js';
 import { RunSessionModel } from './models/RunSessionModel.js';
 import { SanctuaryEnvironment } from './world/Environment.js';
+import { CelestialShrineManager } from './world/CelestialShrine.js';
 import { UIManager } from './ui/UIManager.js';
 import { InputController } from './views/InputController.js';
 import { ParticleSystem } from './vfx/ParticleSystem.js';
@@ -243,6 +244,7 @@ export class LumenGame {
     this.worldContainer.position.set(this.width * 0.5, this.height * 0.5);
 
     this.environment = new SanctuaryEnvironment(this.textures);
+    this.shrines = new CelestialShrineManager(this.textures);
     this.collectibles = new CollectibleManager(this.textures);
     this.enemies = new EnemyManager(this.textures);
     this.player = new Player(this.textures);
@@ -251,6 +253,7 @@ export class LumenGame {
 
     this.worldContainer.addChild(
       this.environment.container,
+      this.shrines.container,
       this.collectibles.container,
       this.enemies.container,
       this.particles.container,
@@ -266,7 +269,11 @@ export class LumenGame {
     this.sceneLayer.filters = [this.atmosphereFilter];
     this.sceneLayer.filterArea = this.app.screen;
 
-    this.app.stage.addChild(this.sceneLayer, this.particles.calloutLayer);
+    this.app.stage.addChild(
+      this.sceneLayer,
+      this.shrines.pointerContainer,
+      this.particles.calloutLayer
+    );
 
     this._handleResize(this.width, this.height);
     this._setupTitleScene();
@@ -761,6 +768,9 @@ export class LumenGame {
     this.worldContainer?.pivot.set(this.cameraX, this.cameraY);
     this._syncPlayerCardModifiers();
     this.collectibles.reset();
+    this.shrines?.reset();
+    this.activeShrine = null;
+    this.shrineFrenzyTimer = 0;
     this.enemies.reset();
     this.abilities.reset();
     this.particles.clearAll();
@@ -845,6 +855,7 @@ export class LumenGame {
     if (this.state !== GAME_STATES.PLAYING || this.blessingDraftOpen) return;
     this.state = GAME_STATES.PAUSED;
     this.particles.calloutLayer.visible = false;
+    if (this.shrines) this.shrines.pointerContainer.visible = false;
     this.audio.playUIClick();
     this.audio.setAmbientMood({
       intensity: this.currentPhaseIndex / (PHASES.length - 1),
@@ -2461,6 +2472,34 @@ export class LumenGame {
         starPull
       );
 
+      if (this.shrineFrenzyTimer > 0) {
+        this.shrineFrenzyTimer = Math.max(0, this.shrineFrenzyTimer - simDt);
+      }
+      if (this.shrines) {
+        this.shrines.pointerContainer.visible = !this.blessingDraftOpen;
+        this.shrines.update(simDt, {
+          player: this.player,
+          worldW: this.worldWidth,
+          worldH: this.worldHeight,
+          camX: this.cameraX,
+          camY: this.cameraY,
+          viewW: this.width,
+          viewH: this.height,
+          onSpawn: (s) => {
+            this.audio.playIgnitionChime();
+            this._callout(
+              this.player.x,
+              this.player.y - 68,
+              `✦ ${s.type.name} APPEARED · CHECK MAP`,
+              s.cssColor,
+              1.12
+            );
+          },
+          onClaim: (s) => this._onClaimShrine(s),
+        });
+        this.activeShrine = this.shrines.activeShrine;
+      }
+
       const twist = this.activeDailyTwist;
       const effectivePhase = WaveDirectorService.buildEffectivePhase(
         phase,
@@ -2470,6 +2509,7 @@ export class LumenGame {
       );
 
       const combatCallbacks = this._getCombatCallbacks();
+      const shrineFrenzyMul = this.shrineFrenzyTimer > 0 ? 1.35 : 1;
 
       this.abilities.update(
         simDt,
@@ -2487,8 +2527,10 @@ export class LumenGame {
             (this.upgradeFx?.globalDmgMul || 1) *
             (twist?.dmgMul || 1) *
             (this.phoenixEmpowerTimer > 0 ? this.phoenixEmpowerMul : 1) *
+            shrineFrenzyMul *
             shieldDmgBonus,
-          upgradeHasteMul: (this.upgradeFx?.hasteMul || 1) * (twist?.hasteMul || 1),
+          upgradeHasteMul:
+            (this.upgradeFx?.hasteMul || 1) * (twist?.hasteMul || 1) * shrineFrenzyMul,
           arcReachMul: this.activeSpirit.arcReachMul || 1,
           spiritColorHex: this.activeSpirit.colorHex,
           spiritAccentHex: this.activeSpirit.accentHex,
@@ -2584,7 +2626,9 @@ export class LumenGame {
           spiritHex: this.activeSpirit?.colorHex || COLORS.lumenCyan,
           items: this.collectibles.items,
           enemies: this.enemies.enemies,
+          shrine: this.activeShrine || null,
         },
+        bosses: this._collectActiveBossBars(),
       });
     } else if (this.state === GAME_STATES.DYING || this.state === GAME_STATES.GAMEOVER) {
       this.cameraX = this.player.x;
@@ -2644,9 +2688,32 @@ export class LumenGame {
   _syncShaders(dt) {
     const phase = PHASES[this.currentPhaseIndex];
     const colorBlend = 1 - Math.exp(-1.2 * dt);
-    lerpVec3(this.currentDeep, this.currentDeep, phase.deepColor, colorBlend);
-    lerpVec3(this.currentMid, this.currentMid, phase.midColor, colorBlend);
-    lerpVec3(this.currentGlow, this.currentGlow, phase.glowColor, colorBlend);
+    const odMix = this.state === GAME_STATES.PLAYING ? clamp((this.overdriveTier || 0) / 10, 0, 1) : 0;
+    const frenzyMix = this.shrineFrenzyTimer > 0 ? clamp(this.shrineFrenzyTimer / 1.2, 0, 0.42) : 0;
+
+    // Overdrive incandescent crimson-gold biome targets (blends smoothly from Phase 5 Eclipse)
+    const odDeep = [0.06, 0.015, 0.045];
+    const odMid = [0.18, 0.035, 0.095];
+    const odGlow = [0.95, 0.36, 0.24];
+    const targetDeep = [
+      phase.deepColor[0] + (odDeep[0] - phase.deepColor[0]) * odMix,
+      phase.deepColor[1] + (odDeep[1] - phase.deepColor[1]) * odMix,
+      phase.deepColor[2] + (odDeep[2] - phase.deepColor[2]) * odMix,
+    ];
+    const targetMid = [
+      phase.midColor[0] + (odMid[0] - phase.midColor[0]) * odMix,
+      phase.midColor[1] + (odMid[1] - phase.midColor[1]) * odMix,
+      phase.midColor[2] + (odMid[2] - phase.midColor[2]) * odMix,
+    ];
+    const targetGlow = [
+      phase.glowColor[0] + (odGlow[0] - phase.glowColor[0]) * odMix + (1.0 - phase.glowColor[0]) * frenzyMix,
+      phase.glowColor[1] + (odGlow[1] - phase.glowColor[1]) * odMix + (0.86 - phase.glowColor[1]) * frenzyMix,
+      phase.glowColor[2] + (odGlow[2] - phase.glowColor[2]) * odMix + (0.45 - phase.glowColor[2]) * frenzyMix,
+    ];
+
+    lerpVec3(this.currentDeep, this.currentDeep, targetDeep, colorBlend);
+    lerpVec3(this.currentMid, this.currentMid, targetMid, colorBlend);
+    lerpVec3(this.currentGlow, this.currentGlow, targetGlow, colorBlend);
 
     this.damageFlash = damp(this.damageFlash, 0, 5.5, dt);
 
@@ -2720,8 +2787,101 @@ export class LumenGame {
     au.uEdgeGlow[1] = this.player.edgeContact[1];
     au.uEdgeGlow[2] = this.player.edgeContact[2];
     au.uEdgeGlow[3] = this.player.edgeContact[3];
+    if (this.shrines && this.state !== GAME_STATES.PLAYING) {
+      this.shrines.pointerContainer.visible = false;
+    }
     au.uBloomScale = storage.bloomLevel;
     this.atmosphereFilter.sync();
+  }
+
+  _onClaimShrine(shrine) {
+    const t = shrine.type;
+    this.audio.playAscensionStinger(5);
+    this.particles.emitPrismBurst(shrine.x, shrine.y);
+    this._triggerShockwave(shrine.x, shrine.y, 0.9);
+    this.shakeTrauma = Math.min(1, this.shakeTrauma + 0.35);
+
+    if (t.id === 'solar') {
+      const healAmt = Math.round(this.player.maxHealth * 0.45);
+      this.player.health = Math.min(this.player.maxHealth, this.player.health + healAmt);
+      this.player.dashCharges = this.player.maxDashCharges;
+      this.player.dashRechargeProgress = 1;
+      this.shrineFrenzyTimer = 6.5;
+      this._addScore(450);
+      this._callout(
+        shrine.x,
+        shrine.y - 34,
+        `✦ SOLAR SANCTUM: +${healAmt} HP & 6.5s FRENZY!`,
+        '#ffe599',
+        1.28
+      );
+    } else if (t.id === 'magnet') {
+      this.collectibles.magnetizeAllNear(this.player.x, this.player.y, 9999);
+      this.shardLuminance += 30;
+      const bonus = this._addScore(650);
+      this._callout(
+        shrine.x,
+        shrine.y - 34,
+        `✦ ASTRAL OBELISK: MAP VACUUM · +30 LUM · +${bonus}`,
+        '#5df7eb',
+        1.28
+      );
+    } else {
+      this.shardLuminance += 20;
+      this._addScore(400);
+      this._callout(
+        shrine.x,
+        shrine.y - 34,
+        '✦ TAROT RELIQUARY: BONUS CARD · +20 LUM!',
+        '#d79cff',
+        1.28
+      );
+      this.pendingBonusDrafts.push({
+        eyebrow: 'TAROT RELIQUARY',
+        title: 'Claim a Celestial Relic',
+      });
+      this.pendingLevelUps++;
+      this._maybeOpenPendingLevelDraft();
+    }
+  }
+
+  _collectActiveBossBars() {
+    const out = [];
+    const list = this.enemies?.enemies || [];
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i];
+      if (!e || e.dead) continue;
+      if (e.kind === 'core') {
+        const cur = Math.max(0, Math.ceil(e.shields || 0));
+        const max = Math.max(1, Math.ceil(e.maxShields || 1));
+        out.push({
+          id: `core_${e.id || i}`,
+          tone: 'core',
+          title: '✦ ECLIPSE CORE',
+          sub: this.overdriveTier > 0 ? `OVERDRIVE +${this.overdriveTier}` : 'APEX BOSS',
+          ratio: cur / max,
+          hpText: `${e.shieldPips ?? 0}/${e.maxShieldPips ?? 3} PETALS · ${cur.toLocaleString()}`,
+          petals: e.shieldPips ?? 0,
+          maxPetals: e.maxShieldPips ?? 3,
+        });
+      } else if (e.isElite) {
+        const cur = Math.max(0, Math.ceil(e.hp || 0));
+        const max = Math.max(1, Math.ceil(e.maxHp || 1));
+        const isHarbinger = e.kind === 'harbinger';
+        out.push({
+          id: `${e.kind}_${e.id || i}`,
+          tone: isHarbinger ? 'harbinger' : 'behemoth',
+          title: isHarbinger ? '◈ VOID HARBINGER' : '◆ ABYSSAL DREADNOUGHT',
+          sub: this.overdriveTier >= 10 ? 'TWIN ELITE' : 'ELITE',
+          ratio: cur / max,
+          hpText: `${cur.toLocaleString()} / ${max.toLocaleString()}`,
+          petals: 0,
+          maxPetals: 0,
+        });
+      }
+      if (out.length >= 3) break;
+    }
+    return out;
   }
 }
 
