@@ -358,8 +358,20 @@ export class SanctuaryEnvironment {
     return { vx, vy };
   }
 
-  update(dt, playerX, playerY, playerSpeed, dashTimer, accentHex, audioPulse = 0, shockWaves = []) {
+  update(
+    dt,
+    playerX,
+    playerY,
+    playerSpeed,
+    dashTimer,
+    accentHex,
+    audioPulse = 0,
+    shockWaves = [],
+    overdriveTier = 0
+  ) {
     this.time += dt;
+    const od = Math.max(0, overdriveTier || 0);
+    const effectiveAccent = od >= 6 ? 0xff7058 : od >= 1 ? 0xffb35c : accentHex || 0x5ff7eb;
     const w = this.width;
     const h = this.height;
     const camOffsetX = clamp((playerX - w * 0.5) * -0.024, -55, 55);
@@ -372,7 +384,7 @@ export class SanctuaryEnvironment {
 
     // Render Sanctuary world boundary & outer void shroud
     this.boundaryGraphics.clear();
-    const borderColor = accentHex || 0x5ff7eb;
+    const borderColor = effectiveAccent;
     const outerVoid = 2200;
     this.boundaryGraphics
       .rect(-outerVoid, -outerVoid, w + outerVoid * 2, outerVoid)
@@ -394,7 +406,7 @@ export class SanctuaryEnvironment {
 
     // Render ambient bioluminescent ocean current ribbons
     this.streamGraphics.clear();
-    const streamColor = accentHex || 0x5ff7eb;
+    const streamColor = effectiveAccent;
     for (const s of this.streams) {
       const baseY = s.yFrac * h;
       const steps = 42;
@@ -552,9 +564,10 @@ export class SanctuaryEnvironment {
       v.tip.alpha = 0.36 + v.flare * 0.52;
     }
 
+    const sporeSpeedMul = 1 + Math.min(0.85, od * 0.08);
     for (const s of this.spores) {
-      s.x += (s.vx + Math.sin(this.time * 0.4 + s.phase) * 0.004) * dt;
-      s.y += s.vy * dt;
+      s.x += (s.vx + Math.sin(this.time * 0.4 + s.phase) * 0.004) * dt * sporeSpeedMul;
+      s.y += s.vy * dt * sporeSpeedMul;
 
       if (s.y < -0.04) s.y = 1.04;
       if (s.x < -0.04) s.x = 1.04;
@@ -585,8 +598,8 @@ export class SanctuaryEnvironment {
       s.sprite.scale.set(s.baseSize * (0.9 + twinkle * 0.25));
       s.sprite.alpha = Math.min(1, s.baseAlpha * twinkle);
 
-      if (s.sprite.tint !== 0xffe49b && accentHex) {
-        s.sprite.tint = accentHex;
+      if (s.sprite.tint !== 0xffe49b && effectiveAccent) {
+        s.sprite.tint = effectiveAccent;
       }
     }
   }

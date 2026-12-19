@@ -529,6 +529,30 @@ export function renderSanctuary(elements, sanctuaryVM, payload = {}, callbacks =
   }
 
   if (elements.spiritsEl) {
+    const parent = elements.spiritsEl.parentElement;
+    if (parent) {
+      let progEl = parent.querySelector('.spirit-unlock-progress');
+      if (!progEl) {
+        progEl = document.createElement('div');
+        progEl.className = 'spirit-unlock-progress';
+        parent.insertBefore(progEl, elements.spiritsEl);
+      }
+      const nextLocked = SPIRIT_ASPECTS.find((s) => lifetimeLuminance < s.unlockLuminance);
+      if (nextLocked) {
+        const pct = Math.max(0, Math.min(100, Math.round((lifetimeLuminance / nextLocked.unlockLuminance) * 100)));
+        progEl.classList.remove('is-complete');
+        progEl.innerHTML = `
+          <div class="spirit-unlock-head">
+            <span>NEXT SPIRIT: <strong>${nextLocked.name.toUpperCase()}</strong></span>
+            <span>${Math.floor(lifetimeLuminance).toLocaleString()} / ${nextLocked.unlockLuminance.toLocaleString()} LIFETIME LUM (${pct}%)</span>
+          </div>
+          <div class="spirit-unlock-track"><div class="spirit-unlock-fill" style="width:${pct}%"></div></div>
+        `;
+      } else {
+        progEl.classList.add('is-complete');
+        progEl.innerHTML = `<div class="spirit-unlock-head"><span>✦ ALL SPIRIT ASPECTS AWAKENED</span><span>${Math.floor(lifetimeLuminance).toLocaleString()} LIFETIME LUM</span></div>`;
+      }
+    }
     elements.spiritsEl.innerHTML = '';
     for (const sp of SPIRIT_ASPECTS) {
       const unlocked = lifetimeLuminance >= sp.unlockLuminance;
@@ -613,10 +637,12 @@ function renderArchivePane(
 
   const list = document.createElement('div');
   list.className = 'archive-list';
+  const bestRunScore = Math.max(0, ...runHistory.map((r) => Number(r.score) || 0));
 
   for (const run of runHistory) {
+    const isBest = bestRunScore > 0 && (Number(run.score) || 0) === bestRunScore;
     const row = document.createElement('div');
-    row.className = 'archive-row';
+    row.className = `archive-row${isBest ? ' is-best' : ''}`;
 
     const left = document.createElement('div');
     left.className = 'archive-row-score';
@@ -624,7 +650,12 @@ function renderArchivePane(
     scoreEl.className = 'archive-score-num';
     scoreEl.textContent = Math.floor(run.score || 0).toLocaleString();
     left.appendChild(scoreEl);
-    if (run.medalName) {
+    if (isBest) {
+      const crown = document.createElement('span');
+      crown.className = 'archive-best-tag';
+      crown.textContent = '★ BEST';
+      left.appendChild(crown);
+    } else if (run.medalName) {
       const medal = document.createElement('span');
       medal.className = 'archive-medal-tag';
       medal.textContent = run.medalName.toUpperCase();
@@ -645,11 +676,23 @@ function renderArchivePane(
     `;
     mid.appendChild(tags);
 
-    if (run.topAbilityId) {
-      const topInfo = getAbilityInfo(run.topAbilityId);
+    if (run.topAbilityId || run.shrines > 0 || run.lum > 0) {
+      const parts = [];
+      if (run.topAbilityId) {
+        const topInfo = getAbilityInfo(run.topAbilityId);
+        parts.push(
+          `Top DPS: ${topInfo?.name || run.topAbilityId}${run.topAbilityShare ? ` (${run.topAbilityShare}%)` : ''}`
+        );
+      }
+      if (run.shrines > 0) {
+        parts.push(`${run.shrines} Shrine${run.shrines > 1 ? 's' : ''}`);
+      }
+      if (run.lum > 0) {
+        parts.push(`+${run.lum.toLocaleString()} LUM`);
+      }
       const topLine = document.createElement('div');
       topLine.className = 'archive-top-dps';
-      topLine.textContent = `Top DPS: ${topInfo?.name || run.topAbilityId}${run.topAbilityShare ? ` (${run.topAbilityShare}%)` : ''} · +${(run.lum || 0).toLocaleString()} LUM`;
+      topLine.textContent = parts.join(' · ');
       mid.appendChild(topLine);
     }
 

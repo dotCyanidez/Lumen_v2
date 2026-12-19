@@ -1176,4 +1176,24 @@ export class AudioEngine {
       osc.stop(t + 0.7);
     });
   }
+
+  playUIHover() {
+    if (!this.sfxEnabled || !this.ctx || this.ctx.state !== 'running') return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    if (now - (this._lastHoverTime || 0) < 0.065) return;
+    this._lastHoverTime = now;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(1180, now);
+    osc.frequency.exponentialRampToValueAtTime(1480, now + 0.045);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(0.022, now + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+    osc.connect(g);
+    g.connect(this.sfxBus);
+    osc.start(now);
+    osc.stop(now + 0.065);
+  }
 }

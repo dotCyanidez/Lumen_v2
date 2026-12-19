@@ -29,6 +29,7 @@ import {
   clamp,
   createRng,
   damp,
+  formatDuration,
   getTodayDateKey,
   hashSeed,
   lerpVec3,
@@ -130,8 +131,10 @@ export class LumenGame {
       onDevMoney: () => this.devAddMoney(100000),
       onDevSkipTime: (sec) => this.devSkipTime(sec),
       onDevSpawnCore: () => this.devSpawnCore(),
+      onDevSpawnShrine: () => this.devSpawnShrine(),
       onTouchDash: () => this.triggerDash(),
       onUIClick: () => this.audio.playUIClick(),
+      onUIHover: () => this.audio.playUIHover(),
     });
     this._syncPrefsUI();
     this.titleCursorSparkTimer = 0;
@@ -458,6 +461,14 @@ export class LumenGame {
     }
     this._syncPrefsUI();
     if (storage.sfxEnabled) this.audio.playUIClick();
+    if (this.state === GAME_STATES.PLAYING) {
+      this.ui.showAscensionRibbon({
+        tag: '♪ AUDIO',
+        title: anyOn ? 'SOUND MUTED' : 'SOUND RESTORED',
+        sub: 'PRESS M TO TOGGLE',
+        tone: anyOn ? 'violet' : 'cyan',
+      });
+    }
   }
 
   toggleGlide() {
@@ -618,6 +629,17 @@ export class LumenGame {
     );
   }
 
+  devSpawnShrine() {
+    if (this.state !== GAME_STATES.PLAYING || !this.shrines) return;
+    const s = this.shrines.spawnShrine(this.worldWidth, this.worldHeight, this.player.x, this.player.y);
+    // Place within easy sight distance when triggered via dev button
+    s.x = clamp(this.player.x + 175, 160, this.worldWidth - 160);
+    s.y = clamp(this.player.y - 40, 160, this.worldHeight - 160);
+    this.activeShrine = s;
+    this.audio.playIgnitionChime();
+    this._callout(this.player.x, this.player.y - 54, `✦ ${s.type.name} SPAWNED`, s.cssColor, 1.1);
+  }
+
   devSpawnCore() {
     if (this.state !== GAME_STATES.PLAYING) return;
     const phase = PHASES[this.currentPhaseIndex] || PHASES[PHASES.length - 1];
@@ -772,6 +794,11 @@ export class LumenGame {
     this.activeShrine = null;
     this.shrineFrenzyTimer = 0;
     this.shrinesClaimed = 0;
+    this.runMedalId = '';
+    this.nextStarfallTime = 65;
+    this.starfallTimer = 0;
+    this.starfallTick = 0;
+    this.starfallPrismDropped = false;
     this.enemies.reset();
     this.abilities.reset();
     this.particles.clearAll();
@@ -1229,6 +1256,8 @@ export class LumenGame {
     this._addExp(20);
     this.shardLuminance += 10;
     this.player.addDashEnergy(0.75);
+    this.hitStopTimer = Math.max(this.hitStopTimer, 0.036);
+    this.shakeTrauma = Math.min(1, this.shakeTrauma + 0.28);
     this.audio.playVoidParryResonance();
     this.particles.emitPrismBurst(cx, cy);
     this._triggerShockwave(cx, cy, 0.72);
@@ -1261,6 +1290,16 @@ export class LumenGame {
     const achieved = getMedalForScore(this.score).achieved;
     if (!achieved) return;
     const id = achieved.id;
+    if (id !== this.runMedalId) {
+      this.runMedalId = id;
+      this.audio.playRecordChime();
+      this.ui.showAscensionRibbon({
+        tag: '★ MEDAL ACHIEVED',
+        title: `${achieved.label} RANK`,
+        sub: `${Math.floor(this.score).toLocaleString()} SCORE`,
+        tone: 'gold',
+      });
+    }
     if (id === 'astral' || id === 'eclipse' || id === 'celestial' || id === 'supernova') {
       this._triggerMilestone('medal_astral');
     }
@@ -1530,9 +1569,23 @@ export class LumenGame {
     const eliteKill = Boolean(isElite || ENEMY_STATS[kind]?.isElite);
     this.purgedCount++;
     this.purgeChainCount = this.purgeChainTimer > 0 ? this.purgeChainCount + 1 : 1;
-    this.purgeChainTimer = 0.8;
+    this.purgeChainTimer = 1.15;
     const chain = this.purgeChainCount;
     this.peakChain = Math.max(this.peakChain, chain);
+
+    if (chain === 25 || chain === 50 || (chain >= 100 && chain % 50 === 0)) {
+      const surgePts = this._addScore(chain * 18);
+      this.player.addDashEnergy(0.35);
+      this.audio.playIgnitionChime();
+      this._triggerShockwave(this.player.x, this.player.y, 0.58);
+      this._callout(
+        this.player.x,
+        this.player.y - 54,
+        `✧ ${chain}× RESONANCE SURGE! +${surgePts}`,
+        '#ffe599',
+        1.22
+      );
+    }
 
     const basePurgePts = eliteKill ? 650 : 110 + Math.min(4, chain - 1) * 35;
     this._addScore(basePurgePts);
@@ -1549,6 +1602,7 @@ export class LumenGame {
     if (eliteKill) {
       this.elitesDefeated++;
       this._triggerMilestone('elite_1');
+      this.hitStopTimer = Math.max(this.hitStopTimer, 0.052);
       this.player.addDashEnergy(1.5);
       this.player.invulnTimer = Math.max(this.player.invulnTimer, 0.75);
       this.audio.playEclipseShatter();
@@ -1561,6 +1615,12 @@ export class LumenGame {
       }
       const label = kind === 'behemoth' ? 'UMBRAL DREADNOUGHT' : 'ASTRAL HARBINGER';
       this.pendingBonusDrafts.push(`ELITE BOUNTY · ${label}`);
+      this.ui.showAscensionRibbon({
+        tag: '◆ ELITE VANQUISHED',
+        title: label,
+        sub: '+1 BONUS CARD · DASH REFILLED',
+        tone: 'gold',
+      });
     } else {
       if (this.purgeSoundCooldown <= 0) {
         this.purgeSoundCooldown = 0.055;
@@ -1944,6 +2004,7 @@ export class LumenGame {
         abilities: Array.from(this.abilityRanks.entries()).sort((a, b) => b[1] - a[1]),
         topAbilityId: topEntry?.abilityId || '',
         topAbilityShare: topEntry?.pct || 0,
+        shrinesClaimed: this.shrinesClaimed || 0,
       },
     });
     this.ui.setGameState(GAME_STATES.GAMEOVER, {
@@ -2108,6 +2169,7 @@ export class LumenGame {
         }
         if (firstElite) {
           this.audio.playPhaseShift();
+          this.shakeTrauma = Math.min(1, this.shakeTrauma + (isTwinElite ? 0.36 : 0.22));
           this.ui.showPhaseBanner({
             name: isTwinElite ? 'TWIN ELITE CONVERGENCE' : firstElite.label,
             subtitle: isTwinElite
@@ -2171,6 +2233,14 @@ export class LumenGame {
           this.height,
           petalHp
         );
+        this.shakeTrauma = Math.min(1, this.shakeTrauma + 0.32);
+        this.audio.playPhaseShift();
+        this.ui.showAscensionRibbon({
+          tag: `✦ OVERDRIVE +${this.overdriveTier}`,
+          title: 'ECLIPSE CORE DESCENDS',
+          sub: 'VOID PARRY OR DASH TO CRACK PETALS',
+          tone: 'gold',
+        });
       }
     }
   }
@@ -2509,6 +2579,7 @@ export class LumenGame {
           },
           onClaim: (s) => this._onClaimShrine(s),
         });
+        this.shrines.drawFrenzyAura(this.player.x, this.player.y, this.shrineFrenzyTimer);
         this.shrines.drawBossPointers(
           this.enemies.enemies,
           this.cameraX,
@@ -2517,6 +2588,40 @@ export class LumenGame {
           this.height
         );
         this.activeShrine = this.shrines.activeShrine;
+      }
+
+      // Periodic Starfall Shower event (Phase 3+): rains golden Motes + a Prism nearby
+      if (this.survivalTime >= this.nextStarfallTime && this.starfallTimer <= 0) {
+        this.nextStarfallTime = this.survivalTime + 68;
+        this.starfallTimer = 4.4;
+        this.starfallTick = 0.05;
+        this.starfallPrismDropped = false;
+        this.audio.playIgnitionChime();
+        this.ui.showAscensionRibbon({
+          tag: '✧ CELESTIAL EVENT',
+          title: 'STARFALL SHOWER',
+          sub: 'GOLDEN MOTES & PRISM RAINING NEARBY',
+          tone: 'cyan',
+        });
+      }
+      if (this.starfallTimer > 0) {
+        this.starfallTimer = Math.max(0, this.starfallTimer - simDt);
+        this.starfallTick -= simDt;
+        if (this.starfallTick <= 0) {
+          this.starfallTick = 0.31;
+          const ang = randRange(0, Math.PI * 2);
+          const dist = randRange(190, 560);
+          const mx = clamp(this.player.x + Math.cos(ang) * dist, 110, this.worldWidth - 110);
+          const my = clamp(this.player.y + Math.sin(ang) * dist, 110, this.worldHeight - 110);
+          if (!this.starfallPrismDropped && this.starfallTimer < 2.2) {
+            this.starfallPrismDropped = true;
+            this.collectibles.spawnPrism(mx, my);
+            this.particles.emitPrismBurst(mx, my);
+          } else {
+            this.collectibles.spawnMote(mx, my, true);
+            this.particles.emitGrazeSparks(mx, my, mx + randRange(-20, 20), my - 24);
+          }
+        }
       }
 
       const twist = this.activeDailyTwist;
@@ -2577,7 +2682,8 @@ export class LumenGame {
         this.player.dashTimer,
         phase.accentHex,
         audioPulse,
-        this.shockWaves
+        this.shockWaves,
+        this.overdriveTier
       );
       this.particles.update(simDt);
 
@@ -2592,6 +2698,12 @@ export class LumenGame {
         this.audio.playRecordChime();
         this._triggerShockwave(this.player.x, this.player.y, 0.9);
         this.particles.emitPrismBurst(this.player.x, this.player.y);
+        this.ui.showAscensionRibbon({
+          tag: '★ NEW RECORD',
+          title: storage.isDailyMode ? 'DAILY TIDE RECORD' : 'SANCTUARY RECORD',
+          sub: 'SURPASSED YOUR PREVIOUS BEST',
+          tone: 'gold',
+        });
         this._callout(
           this.player.x,
           this.player.y - 38,
@@ -2608,12 +2720,28 @@ export class LumenGame {
 
       const diffTag =
         this.activeDifficulty?.id !== 'normal' ? ` · ${this.activeDifficulty.label}` : '';
+      const clockStr = formatDuration(this.survivalTime);
       const phaseLabel =
         this.overdriveTier > 0
-          ? `${phase.code} · +${this.overdriveTier}${diffTag}`
+          ? `${clockStr} · ${phase.code} · +${this.overdriveTier}${diffTag}`
           : storage.zenMode
-            ? `${phase.code} · ZEN`
-            : `${phase.code}${diffTag}`;
+            ? `${clockStr} · ${phase.code} · ZEN`
+            : `${clockStr} · ${phase.code}${diffTag}`;
+
+      let nextMedalText = '';
+      if (!storage.zenMode) {
+        const mi = getMedalForScore(this.score);
+        if (mi.next) {
+          const prevMin = mi.achieved?.minScore || 0;
+          const span = Math.max(1, mi.next.minScore - prevMin);
+          const pct = Math.max(0, Math.min(99, Math.floor(((this.score - prevMin) / span) * 100)));
+          const nextLabel = mi.next.label || mi.next.id || 'NEXT';
+          nextMedalText = `${String(nextLabel).toUpperCase()} MEDAL · ${pct}%`;
+        } else if (mi.achieved) {
+          const curLabel = mi.achieved.label || mi.achieved.id || 'SUPERNOVA';
+          nextMedalText = `✦ ${String(curLabel).toUpperCase()} RANK`;
+        }
+      }
 
       this.ui.updateHUD(rawDt, {
         score: this.score,
@@ -2625,6 +2753,8 @@ export class LumenGame {
         dashCharges: this.player.dashCharges,
         dashRechargeProgress: this.player.dashRechargeProgress,
         phaseCode: phaseLabel,
+        nextMedalText,
+        dailyTwistName: this.activeDailyTwist?.name || '',
         targetBest: this.runStartBest,
         mode: storage.gameMode,
         level: this.level,
@@ -2936,6 +3066,14 @@ export class LumenGame {
         id: 'aegis',
         label: '◈ AEGIS WARD',
         val: 'READY',
+        tone: 'cyan',
+      });
+    }
+    if (this.starfallTimer > 0.05) {
+      buffs.push({
+        id: 'starfall',
+        label: '✧ STARFALL',
+        val: `${this.starfallTimer.toFixed(1)}s`,
         tone: 'cyan',
       });
     }

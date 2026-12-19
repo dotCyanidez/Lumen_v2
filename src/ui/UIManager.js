@@ -1,4 +1,5 @@
 import {
+  ABILITY_SYNERGIES,
   DIFFICULTIES_BY_ID,
   GAME_MODES,
   GAME_STATES,
@@ -82,6 +83,8 @@ export class UIManager {
     this._bossBarNodes = [];
     this.hudBuffsEl = document.getElementById('hud-buffs');
     this._lastBuffSig = '';
+    this.hudMedalNextEl = document.getElementById('hud-medal-next');
+    this._lastMedalNextText = '';
     this.ascensionRibbonEl = document.getElementById('ascension-ribbon');
     this.ascensionTagEl = document.getElementById('ascension-ribbon-tag');
     this.ascensionTitleEl = document.getElementById('ascension-ribbon-title');
@@ -416,11 +419,17 @@ export class UIManager {
     document.getElementById('btn-dev-spawn-core')?.addEventListener('click', () => {
       this.callbacks.onDevSpawnCore?.();
     });
+    document.getElementById('btn-dev-spawn-shrine')?.addEventListener('click', () => {
+      this.callbacks.onDevSpawnShrine?.();
+    });
     document.getElementById('btn-sanctuary-close')?.addEventListener('click', () => {
       this.callbacks.onUIClick();
       this.closeSanctuary();
     });
     for (const tabBtn of this.sanctuaryTabs) {
+      tabBtn.addEventListener('pointerenter', () => {
+        this.callbacks.onUIHover?.();
+      });
       tabBtn.addEventListener('click', () => {
         this.callbacks.onUIClick();
         this.sanctuaryView.setTab(tabBtn.dataset.tab);
@@ -867,8 +876,8 @@ export class UIManager {
     }
     if (this.blessingHintEl) {
       this.blessingHintEl.textContent = this.banishMode
-        ? 'CLICK A CARD OR EQUIPPED ABILITY TO BANISH ALL ITS CARDS THIS RUN'
-        : 'PRESS 1, 2 OR 3 · HOVER ABILITIES FOR MODIFIERS';
+        ? 'CLICK A CARD OR PRESS 1–3 TO BANISH · ESC TO CANCEL'
+        : 'PRESS 1, 2 OR 3 · R REROLL · B BANISH';
     }
   }
 
@@ -997,6 +1006,9 @@ export class UIManager {
         <div class="blessing-card-desc">${blessing.desc}</div>
         ${footerHtml}
       `;
+      card.addEventListener('pointerenter', () => {
+        this.callbacks.onUIHover?.();
+      });
       card.addEventListener('click', () => {
         if (performance.now() - this.blessingOpenTimestamp < 260) return;
         this.callbacks.onUIClick();
@@ -1012,6 +1024,9 @@ export class UIManager {
     });
 
     this.hud.classList.add('hidden');
+    this.hudMinimap?.classList.add('hidden');
+    this.hudBossStackEl?.classList.add('hidden');
+    this.ascensionRibbonEl?.classList.add('hidden');
     this.touchDashBtn.classList.add('hidden');
     this.hideTutorial();
     this.screens.blessing.classList.remove('hidden');
@@ -1032,6 +1047,10 @@ export class UIManager {
       document.querySelector('#screen-title.hidden')
     ) {
       this.hud.classList.remove('hidden');
+      this.hudMinimap?.classList.remove('hidden');
+      if (this._bossBarSig !== '') {
+        this.hudBossStackEl?.classList.remove('hidden');
+      }
       if (this.isTouchMode) this.touchDashBtn.classList.remove('hidden');
     }
   }
@@ -1157,10 +1176,50 @@ export class UIManager {
       });
       if (this.pauseSynergiesEl) {
         const syns = info.activeSynergies || [];
-        this.pauseSynergiesEl.classList.toggle('hidden', syns.length === 0);
-        this.pauseSynergiesEl.innerHTML = syns
-          .map((s) => `<span class="pause-synergy-pill" title="${s.desc}">◈ ${s.name}</span>`)
-          .join('');
+        const activeIds = new Set(syns.map((s) => s.id));
+        const rankMap =
+          info.abilityRanks instanceof Map
+            ? info.abilityRanks
+            : new Map(Object.entries(info.abilityRanks || {}));
+        const upcoming = ABILITY_SYNERGIES.filter((s) => !activeIds.has(s.id))
+          .map((s) => {
+            const [aId, bId] = s.pair || s.requires || [];
+            const rA = rankMap.get(aId) || 0;
+            const rB = rankMap.get(bId) || 0;
+            const minR = s.minRank || 3;
+            const prog = Math.min(minR, rA) + Math.min(minR, rB);
+            return { s, aId, bId, rA, rB, minR, prog, bothOwned: rA > 0 && rB > 0 };
+          })
+          .filter((x) => x.prog > 0)
+          .sort((a, b) => Number(b.bothOwned) - Number(a.bothOwned) || b.prog - a.prog)
+          .slice(0, 3);
+
+        const pills = [];
+        for (const s of syns) {
+          pills.push(`<span class="pause-synergy-pill" title="${s.desc}">◈ ${s.name}</span>`);
+        }
+        for (const u of upcoming) {
+          const nA = getAbilityInfo(u.aId)?.name || u.aId;
+          const nB = getAbilityInfo(u.bId)?.name || u.bId;
+          const tip = `${u.s.desc} (${nA} ${u.rA}/${u.minR} + ${nB} ${u.rB}/${u.minR})`;
+          pills.push(
+            `<span class="pause-synergy-pill is-pending" title="${tip}">◇ ${u.s.name} · ${u.rA}/${u.minR} + ${u.rB}/${u.minR}</span>`
+          );
+        }
+        this.pauseSynergiesEl.classList.toggle('hidden', pills.length === 0);
+        this.pauseSynergiesEl.innerHTML = pills.join('');
+        if (this.pauseTooltipEl) {
+          this.pauseSynergiesEl.querySelectorAll('.pause-synergy-pill').forEach((el) => {
+            el.addEventListener('pointerenter', () => {
+              this.callbacks.onUIHover?.();
+              this.pauseTooltipEl.innerHTML = `<div class="lt-head"><strong>${el.textContent}</strong></div><div class="lt-line">${el.getAttribute('title') || ''}</div>`;
+              this.pauseTooltipEl.classList.remove('hidden');
+            });
+            el.addEventListener('pointerleave', () => {
+              this.pauseTooltipEl.classList.add('hidden');
+            });
+          });
+        }
       }
       this._showScreen(GAME_STATES.PAUSED);
     } else if (state === GAME_STATES.GAMEOVER) {
@@ -1459,6 +1518,8 @@ export class UIManager {
       dashCharges,
       dashRechargeProgress,
       phaseCode,
+      nextMedalText = '',
+      dailyTwistName = '',
       mode = GAME_MODES.ARCADE,
       level = 1,
       exp = 0,
@@ -1498,6 +1559,12 @@ export class UIManager {
 
     if (this.hudModeTag) {
       this.hudModeTag.classList.toggle('is-daily', mode === GAME_MODES.DAILY);
+      if (mode === GAME_MODES.DAILY && dailyTwistName) {
+        const label = `DAILY TIDE · ${dailyTwistName.toUpperCase()}`;
+        if (this.hudModeTag.textContent !== label) {
+          this.hudModeTag.textContent = label;
+        }
+      }
     }
 
     if (health !== this.lastHealth || maxHealth !== this.lastMaxHealth) {
@@ -1533,6 +1600,13 @@ export class UIManager {
 
     if (buffs !== null) {
       this._syncHudBuffs(buffs);
+    }
+
+    if (this.hudMedalNextEl && nextMedalText !== this._lastMedalNextText) {
+      this._lastMedalNextText = nextMedalText;
+      this.hudMedalNextEl.textContent = nextMedalText;
+      this.hudMedalNextEl.classList.toggle('hidden', !nextMedalText);
+      this.hudMedalNextEl.classList.toggle('is-max', nextMedalText.startsWith('✦'));
     }
   }
 
@@ -1577,6 +1651,10 @@ export class UIManager {
 
   _syncBossBars(bosses = []) {
     if (!this.hudBossStackEl) return;
+    if (this.screens.blessing?.classList.contains('active')) {
+      this.hudBossStackEl.classList.add('hidden');
+      return;
+    }
     if (!bosses || bosses.length === 0) {
       if (this._bossBarSig !== '') {
         this._bossBarSig = '';

@@ -65,6 +65,20 @@ export class InputController {
 
       if (target.blessingDraftOpen) {
         if (target.blessingDraftLockTimer > 0) return;
+        if (code === 'KeyR' && !e.repeat && target.rerollsLeft > 0) {
+          target.rerollBlessingDraft();
+          return;
+        }
+        if (code === 'KeyB' && !e.repeat && target.banishesLeft > 0) {
+          target.audio.playUIClick();
+          target.ui.banishMode = !target.ui.banishMode;
+          return;
+        }
+        if (code === 'Escape' && !e.repeat && target.ui.banishMode) {
+          target.audio.playUIClick();
+          target.ui.banishMode = false;
+          return;
+        }
         let pickIdx = -1;
         if (code === 'Digit1' || code === 'Numpad1') pickIdx = 0;
         else if (code === 'Digit2' || code === 'Numpad2') pickIdx = 1;

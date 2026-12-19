@@ -103,7 +103,7 @@ const PICKUP_CATALOG = [
     accent: 0xffe699,
     scale: 0.82,
     tag: 'MAP SHRINE',
-    desc: 'Hold inside its ring for 2.6s to magnetize every Mote, Star, Prism & Shard across the entire arena + +30 LUM.',
+    desc: 'Hold inside its ring for 2.6s to magnetize every Mote, Star, Prism & Shard across the entire arena and grant +30 LUM.',
   },
   {
     id: 'shrine_reliquary',
@@ -112,7 +112,7 @@ const PICKUP_CATALOG = [
     accent: 0xffe699,
     scale: 0.82,
     tag: 'MAP SHRINE',
-    desc: 'Hold inside its ring for 2.6s to claim an instant Bonus Tarot Card Draft + +20 LUM.',
+    desc: 'Hold inside its ring for 2.6s to claim an instant Bonus Tarot Card Draft and +20 LUM.',
   },
 ];
 

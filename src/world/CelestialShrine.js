@@ -1,4 +1,4 @@
-import { Container, Graphics, Sprite } from 'pixi.js';
+import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import { clamp, seededRange as randRange } from '../core/MathUtils.js';
 
 export const SHRINE_TYPES = [
@@ -41,7 +41,21 @@ export class CelestialShrineManager {
     this.glowSprite.anchor.set(0.5);
     this.glowSprite.blendMode = 'add';
     this.glowSprite.visible = false;
-    this.container.addChild(this.glowSprite, this.worldGfx);
+    this.labelText = new Text({
+      text: '',
+      style: {
+        fontFamily: 'Outfit, sans-serif',
+        fontSize: 13,
+        fontWeight: '700',
+        letterSpacing: 2.2,
+        fill: '#ffffff',
+        align: 'center',
+        dropShadow: { color: 0x030714, alpha: 0.9, blur: 6, distance: 0 },
+      },
+    });
+    this.labelText.anchor.set(0.5);
+    this.labelText.visible = false;
+    this.container.addChild(this.glowSprite, this.worldGfx, this.labelText);
 
     this.pointerContainer = new Container();
     this.pointerGfx = new Graphics();
@@ -59,6 +73,7 @@ export class CelestialShrineManager {
     this.shrineCounter = 0;
     this.time = 0;
     this.glowSprite.visible = false;
+    this.labelText.visible = false;
     this.worldGfx.clear();
     this.pointerGfx.clear();
   }
@@ -106,6 +121,7 @@ export class CelestialShrineManager {
 
     if (!this.activeShrine) {
       this.glowSprite.visible = false;
+      this.labelText.visible = false;
       this.spawnTimer -= dt;
       if (this.spawnTimer <= 0) {
         const spawned = this.spawnShrine(worldW, worldH, player.x, player.y);
@@ -132,6 +148,7 @@ export class CelestialShrineManager {
       this.activeShrine = null;
       this.spawnTimer = 50;
       this.glowSprite.visible = false;
+      this.labelText.visible = false;
       onClaim?.(claimed);
       return;
     }
@@ -140,6 +157,7 @@ export class CelestialShrineManager {
       this.activeShrine = null;
       this.spawnTimer = 42;
       this.glowSprite.visible = false;
+      this.labelText.visible = false;
       return;
     }
 
@@ -212,6 +230,20 @@ export class CelestialShrineManager {
       .stroke({ width: 2.2, color: 0xffffff, alpha: 0.9 * fadeAlpha });
 
     g.circle(s.x, cy, 4.5 + s.progress * 3).fill({ color: 0xffffff, alpha: 0.95 * fadeAlpha });
+
+    // Diegetic hovering Shrine title & charge progress
+    const pct = Math.round(s.progress * 100);
+    this.labelText.visible = true;
+    this.labelText.x = s.x;
+    this.labelText.y = s.y - s.radius - 20;
+    this.labelText.alpha = (s.inZone ? 0.98 : 0.8) * fadeAlpha;
+    this.labelText.style.fill = s.cssColor;
+    const nextStr = s.inZone
+      ? `✦ ${s.type.name} · ${pct}%`
+      : `✦ ${s.type.name} · ${s.type.shortLabel}`;
+    if (this.labelText.text !== nextStr) {
+      this.labelText.text = nextStr;
+    }
   }
 
   _drawOffscreenPointer(s, camX, camY, viewW, viewH) {
@@ -250,6 +282,24 @@ export class CelestialShrineManager {
       .closePath()
       .fill({ color: s.colorHex, alpha: 0.92 * pulse })
       .stroke({ width: 1.5, color: 0xffffff, alpha: 0.85 * pulse });
+  }
+
+  /** Draws a luminous golden orbiting aura around Lumen during Solar Frenzy. */
+  drawFrenzyAura(px, py, frenzyTimer = 0) {
+    if (!(frenzyTimer > 0.05)) return;
+    const g = this.worldGfx;
+    const fade = clamp(frenzyTimer / 0.8, 0, 1);
+    const pulse = 0.88 + Math.sin(this.time * 9.5) * 0.12;
+    const r = 34 * pulse;
+    g.circle(px, py, r).stroke({ width: 2.4, color: 0xffe599, alpha: 0.72 * fade });
+    g.circle(px, py, r + 6).stroke({ width: 1.2, color: 0xffb347, alpha: 0.36 * fade });
+    for (let i = 0; i < 4; i++) {
+      const a = this.time * 3.8 + (i * Math.PI) / 2;
+      g.circle(px + Math.cos(a) * r, py + Math.sin(a) * r, 3.2).fill({
+        color: 0xffffff,
+        alpha: 0.9 * fade,
+      });
+    }
   }
 
   /** Draws subtle edge chevrons for off-screen Eclipse Core / Elites. */
