@@ -135,9 +135,15 @@ export class CelestialSpearAbility extends BaseAbility {
     }
 
     this.timer = 2.25;
+    const hasStarfallSyn = synergies?.has('starfall_lance');
     const maxPierce = 3 + (st?.pierceAdd || 0) + (fx?.extraPierce || 0);
-    const dmg = this.computeBaseDamage(st, fx, globalDmgMul, 1.8);
-    const wMul = Math.min(3.2, (st?.widthMul || 1) * (fx?.widthMul || 1));
+    const dmg = +(
+      this.computeBaseDamage(st, fx, globalDmgMul, 1.8) * (hasStarfallSyn ? 1.22 : 1)
+    ).toFixed(3);
+    const wMul = Math.min(
+      3.5,
+      (st?.widthMul || 1) * (fx?.widthMul || 1) * (hasStarfallSyn ? 1.2 : 1)
+    );
     const angle = Math.atan2(lock.enemy.y - player.y, lock.enemy.x - player.x);
     const beamLen = 680 * reachMul;
     const spearCb = ctx.withSource(this.id);

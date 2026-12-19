@@ -4,6 +4,7 @@ import {
   ABILITY_EVOLUTIONS,
   BLESSINGS,
   COLORS,
+  ECLIPSE_RELICS,
   ENEMY_STATS,
   GAME_MODES,
   GAME_STATES,
@@ -116,6 +117,7 @@ export class LumenGame {
       onMuteAll: () => this.toggleMuteAll(),
       onBloomLevel: (val) => this.setBloomLevel(val),
       onToggleScreenShake: () => this.toggleScreenShake(),
+      onToggleDamageNumbers: () => this.toggleDamageNumbers(),
       onToggleTutorialTips: () => this.toggleTutorialTips(),
       onToggleGlide: () => this.toggleGlide(),
       onToggleMode: () => this.toggleMode(),
@@ -399,6 +401,7 @@ export class LumenGame {
       difficulty: storage.difficulty,
       bloomLevel: storage.bloomLevel,
       screenShake: storage.screenShake,
+      damageNumbers: storage.damageNumbers,
       tutorialCompleted: storage.tutorialCompleted,
     });
     this.ui.renderSpiritSelector({
@@ -420,6 +423,13 @@ export class LumenGame {
   toggleScreenShake() {
     this.audio.unlock();
     storage.screenShake = !storage.screenShake;
+    this._syncPrefsUI();
+    this.audio.playUIClick();
+  }
+
+  toggleDamageNumbers() {
+    this.audio.unlock();
+    storage.damageNumbers = !storage.damageNumbers;
     this._syncPrefsUI();
     this.audio.playUIClick();
   }
@@ -792,9 +802,24 @@ export class LumenGame {
     this.collectibles.reset();
     this.shrines?.reset();
     this.activeShrine = null;
+    this.activeRift = null;
     this.shrineFrenzyTimer = 0;
     this.shrinesClaimed = 0;
+    this.adrenalineCooldown = 0;
     this.runMedalId = '';
+    this.completedQuestsThisRun = new Set();
+    this.questCheckTimer = 1.0;
+    this.eclipseRelics = [];
+    this.relicFx = {
+      dmgMul: 1,
+      hasteMul: 1,
+      reachMul: 1,
+      dashRateMul: 1,
+      expMul: 1,
+      magnetMul: 1,
+      scoreMul: 1,
+      maxHpAdd: 0,
+    };
     this.nextStarfallTime = 65;
     this.starfallTimer = 0;
     this.starfallTick = 0;
@@ -893,6 +918,11 @@ export class LumenGame {
     this.ui.setGameState(GAME_STATES.PAUSED, {
       score: this.score,
       bestScore: storage.isDailyMode ? storage.dailyHighScore : storage.highScore,
+      survivalTime: this.survivalTime,
+      purgedCount: this.purgedCount,
+      elitesDefeated: this.elitesDefeated,
+      shrinesClaimed: this.shrinesClaimed || 0,
+      peakChain: this.peakChain,
       abilityRanks: this.abilityRanks,
       buildState: this.buildState,
       talentRanks: storage.data.talentRanks,
@@ -1045,7 +1075,10 @@ export class LumenGame {
 
   _addScore(rawPoints) {
     const pts = Math.round(
-      rawPoints * SCORE_GAIN_SCALE * (this.activeDifficulty?.scoreMul || 1)
+      rawPoints *
+        SCORE_GAIN_SCALE *
+        (this.activeDifficulty?.scoreMul || 1) *
+        (this.relicFx?.scoreMul || 1)
     );
     this.score += pts;
     return pts;
@@ -1201,6 +1234,7 @@ export class LumenGame {
       onCoreCrack: (cx, cy, rem) => this._onCoreCrack(cx, cy, rem),
       onCoreShatter: (cx, cy) => this._onCoreShatter(cx, cy),
       onDamageNumber: (ex, ey, amount, isDot = false, isCrit = false, src = null) => {
+        if (!storage.damageNumbers) return;
         if (this.state !== GAME_STATES.PLAYING || !this.particles?.calloutLayer?.visible) return;
         const sp = this._worldToScreen(ex, ey);
         if (sp.x < -30 || sp.x > this.width + 30 || sp.y < -30 || sp.y > this.height + 30) return;
@@ -1285,6 +1319,38 @@ export class LumenGame {
     );
   }
 
+  _checkLiveQuests(dt) {
+    this.questCheckTimer -= dt;
+    if (this.questCheckTimer > 0) return;
+    this.questCheckTimer = 1.0;
+    const activeQuests = storage.getActiveQuestObjects();
+    if (!activeQuests || activeQuests.length === 0) return;
+    const metrics = {
+      level: this.level,
+      motesCount: this.motesCount,
+      peakChain: this.peakChain,
+      purgedCount: this.purgedCount,
+      constellationsCompleted: this.constellationsCompleted,
+      coresShattered: this.coresShattered,
+      elitesDefeated: this.elitesDefeated,
+      survivalTime: this.survivalTime,
+      score: Math.floor(this.score),
+    };
+    for (const q of activeQuests) {
+      if (this.completedQuestsThisRun.has(q.id)) continue;
+      if ((metrics[q.metric] || 0) >= q.target) {
+        this.completedQuestsThisRun.add(q.id);
+        this.audio.playRecordChime();
+        this.ui.showAscensionRibbon({
+          tag: '★ CHALLENGE COMPLETE',
+          title: q.label.toUpperCase(),
+          sub: `+${q.reward} LUM AT RUN END`,
+          tone: 'gold',
+        });
+      }
+    }
+  }
+
   _checkMedalMilestones() {
     if (storage.zenMode) return;
     const achieved = getMedalForScore(this.score).achieved;
@@ -1346,6 +1412,7 @@ export class LumenGame {
     return (
       (this.buildState.gravity_harvest?.expMul || 1) *
       (this.upgradeFx?.expMul || 1) *
+      (this.relicFx?.expMul || 1) *
       (gravFx?.expScoreMul || 1) *
       diffMul *
       twistMul
@@ -1362,6 +1429,7 @@ export class LumenGame {
     const dashRechargeMul =
       1 /
       ((this.upgradeFx?.dashRateMul || 1) *
+        (this.relicFx?.dashRateMul || 1) *
         (this.activeDailyTwist?.dashRateMul || 1));
     this.player.setCardModifiers({
       speedMul,
@@ -1374,7 +1442,11 @@ export class LumenGame {
   _syncMaxHealth(healGain = true) {
     const baseMax = this.activeSpirit?.maxHealth || PLAYER_CONFIG.maxHealth;
     const prevMax = this.player.maxHealth;
-    const nextMax = baseMax + getLevelMaxHpBonus(this.level) + (this.bonusMaxHealth || 0);
+    const nextMax =
+      baseMax +
+      getLevelMaxHpBonus(this.level) +
+      (this.bonusMaxHealth || 0) +
+      (this.relicFx?.maxHpAdd || 0);
     this.player.maxHealth = nextMax;
     if (healGain && nextMax > prevMax) {
       this.player.health = Math.min(nextMax, this.player.health + (nextMax - prevMax));
@@ -1432,6 +1504,8 @@ export class LumenGame {
       totalHpGain += this._syncMaxHealth(true);
     }
     if (totalHpGain > 0 && this.state === GAME_STATES.PLAYING) {
+      this.particles.emitPrismBurst(this.player.x, this.player.y);
+      this._triggerShockwave(this.player.x, this.player.y, 0.52);
       this._callout(this.player.x, this.player.y - 44, `+${totalHpGain} MAX HP`, '#7cf8e8', 1.05);
     }
     return gained;
@@ -1676,6 +1750,34 @@ export class LumenGame {
     this.collectibles.spawnPrism(cx, cy);
     this.collectibles.spawnShard(cx - 24, cy + 16, 33);
     this.collectibles.spawnShard(cx + 24, cy - 16, 33);
+
+    // Grant a stacking Eclipse Relic on every Core shatter!
+    const relic = ECLIPSE_RELICS[(this.coresShattered - 1) % ECLIPSE_RELICS.length];
+    if (relic) {
+      this.eclipseRelics.push(relic);
+      if (relic.dmgMul) this.relicFx.dmgMul *= relic.dmgMul;
+      if (relic.hasteMul) this.relicFx.hasteMul *= relic.hasteMul;
+      if (relic.reachMul) this.relicFx.reachMul *= relic.reachMul;
+      if (relic.dashRateMul) {
+        this.relicFx.dashRateMul *= relic.dashRateMul;
+        this._syncPlayerCardModifiers();
+      }
+      if (relic.expMul) this.relicFx.expMul *= relic.expMul;
+      if (relic.magnetMul) this.relicFx.magnetMul *= relic.magnetMul;
+      if (relic.scoreMul) this.relicFx.scoreMul *= relic.scoreMul;
+      if (relic.rerollAdd) this.rerollsLeft += relic.rerollAdd;
+      if (relic.maxHpAdd) {
+        this.relicFx.maxHpAdd += relic.maxHpAdd;
+        this._syncMaxHealth(true);
+        this.player.health = Math.min(this.player.maxHealth, this.player.health + relic.maxHpAdd);
+      }
+      this.ui.showAscensionRibbon({
+        tag: '✦ ECLIPSE RELIC',
+        title: relic.name.toUpperCase(),
+        sub: relic.desc,
+        tone: 'gold',
+      });
+    }
 
     // Eclipse Core always grants massive EXP (enough to trigger at least 1 level-up draft)
     const expMul = this._getExpMultiplier();
@@ -2017,6 +2119,8 @@ export class LumenGame {
       survivalTime: this.survivalTime,
       purgedCount: this.purgedCount,
       elitesDefeated: this.elitesDefeated,
+      shrinesClaimed: this.shrinesClaimed || 0,
+      eclipseRelicsCount: this.eclipseRelics?.length || 0,
       phaseCode: phase.code,
       phaseName: phase.name,
       spiritName: this.activeSpirit.name,
@@ -2540,6 +2644,7 @@ export class LumenGame {
         (gravSt?.magnetMul || 1) *
         (gravFx?.magnetMul || 1) *
         (this.upgradeFx?.magnetMul || 1) *
+        (this.relicFx?.magnetMul || 1) *
         (this.activeDailyTwist?.magnetMul || 1);
       const starPull = Boolean(gravSt?.starPull);
 
@@ -2556,6 +2661,28 @@ export class LumenGame {
 
       if (this.shrineFrenzyTimer > 0) {
         this.shrineFrenzyTimer = Math.max(0, this.shrineFrenzyTimer - simDt);
+      }
+      if (this.adrenalineCooldown > 0) {
+        this.adrenalineCooldown = Math.max(0, this.adrenalineCooldown - simDt);
+      }
+      if (
+        !storage.zenMode &&
+        this.adrenalineCooldown <= 0 &&
+        this.player.health > 0 &&
+        this.player.health <= this.player.maxHealth * 0.3 &&
+        this.player.dashCharges < this.player.maxDashCharges
+      ) {
+        this.adrenalineCooldown = 25;
+        this.player.addDashEnergy(1.0);
+        this.audio.playIgnitionChime();
+        this._triggerShockwave(this.player.x, this.player.y, 0.45);
+        this._callout(
+          this.player.x,
+          this.player.y - 42,
+          '✦ ADRENALINE SPARK! +1 DASH',
+          '#7df9ee',
+          1.15
+        );
       }
       if (this.shrines) {
         this.shrines.pointerContainer.visible = !this.blessingDraftOpen;
@@ -2578,6 +2705,16 @@ export class LumenGame {
             );
           },
           onClaim: (s) => this._onClaimShrine(s),
+          onRiftSpawn: () => {
+            this.audio.playPhaseShift();
+            this.ui.showAscensionRibbon({
+              tag: '◈ ANOMALY',
+              title: 'VOID RIFT OPENED',
+              sub: 'DASH THROUGH IT TO SEAL FOR +45 LUM',
+              tone: 'violet',
+            });
+          },
+          onRiftSeal: (r) => this._onSealVoidRift(r),
         });
         this.shrines.drawFrenzyAura(this.player.x, this.player.y, this.shrineFrenzyTimer);
         this.shrines.drawBossPointers(
@@ -2587,7 +2724,15 @@ export class LumenGame {
           this.width,
           this.height
         );
+        this.shrines.drawStarPointer(
+          this.collectibles.items,
+          this.cameraX,
+          this.cameraY,
+          this.width,
+          this.height
+        );
         this.activeShrine = this.shrines.activeShrine;
+        this.activeRift = this.shrines.activeRift;
       }
 
       // Periodic Starfall Shower event (Phase 3+): rains golden Motes + a Prism nearby
@@ -2649,13 +2794,18 @@ export class LumenGame {
           synergies: this.activeSynergySet,
           upgradeDmgMul:
             (this.upgradeFx?.globalDmgMul || 1) *
+            (this.activeSpirit?.dmgMul || 1) *
+            (this.relicFx?.dmgMul || 1) *
             (twist?.dmgMul || 1) *
             (this.phoenixEmpowerTimer > 0 ? this.phoenixEmpowerMul : 1) *
             shrineFrenzyMul *
             shieldDmgBonus,
           upgradeHasteMul:
-            (this.upgradeFx?.hasteMul || 1) * (twist?.hasteMul || 1) * shrineFrenzyMul,
-          arcReachMul: this.activeSpirit.arcReachMul || 1,
+            (this.upgradeFx?.hasteMul || 1) *
+            (this.relicFx?.hasteMul || 1) *
+            (twist?.hasteMul || 1) *
+            shrineFrenzyMul,
+          arcReachMul: (this.activeSpirit.arcReachMul || 1) * (this.relicFx?.reachMul || 1),
           spiritColorHex: this.activeSpirit.colorHex,
           spiritAccentHex: this.activeSpirit.accentHex,
           boundsW: this.worldWidth,
@@ -2715,6 +2865,7 @@ export class LumenGame {
 
       this._checkPhaseEscalation();
       this._checkMedalMilestones();
+      this._checkLiveQuests(simDt);
       this._updateTutorial(simDt);
       this._maybeOpenPendingLevelDraft();
 
@@ -2776,6 +2927,7 @@ export class LumenGame {
           items: this.collectibles.items,
           enemies: this.enemies.enemies,
           shrine: this.activeShrine || null,
+          rift: this.activeRift || null,
         },
         bosses: this._collectActiveBossBars(),
         buffs: this._collectActiveHudBuffs(),
@@ -2944,6 +3096,35 @@ export class LumenGame {
     this.atmosphereFilter.sync();
   }
 
+  _onSealVoidRift(rift) {
+    this.hitStopTimer = Math.max(this.hitStopTimer, 0.048);
+    this.shakeTrauma = Math.min(1, this.shakeTrauma + 0.52);
+    this.audio.playEclipseShatter();
+    this.particles.emitEclipseCoreShatter(rift.x, rift.y);
+    this._triggerShockwave(rift.x, rift.y, 1.0);
+    this.enemies.damageRadius(
+      rift.x,
+      rift.y,
+      460,
+      140,
+      360,
+      0,
+      this._getCombatCallbacks()
+    );
+    this.player.dashCharges = this.player.maxDashCharges;
+    this.player.dashRechargeProgress = 1;
+    this.collectibles.spawnShard(rift.x - 18, rift.y, 23);
+    this.collectibles.spawnShard(rift.x + 18, rift.y, 22);
+    const bonus = this._addScore(1200);
+    this.ui.showAscensionRibbon({
+      tag: '✦ RIFT SEALED',
+      title: 'VOID IMPLOSION',
+      sub: `2 SHARDS (+45 LUM) · +${bonus} SCORE`,
+      tone: 'violet',
+    });
+    this._callout(rift.x, rift.y - 32, `✦ VOID RIFT SEALED! +${bonus}`, '#e2a6ff', 1.3);
+  }
+
   _onClaimShrine(shrine) {
     const t = shrine.type;
     this.shrinesClaimed = (this.shrinesClaimed || 0) + 1;
@@ -3075,6 +3256,14 @@ export class LumenGame {
         label: '✧ STARFALL',
         val: `${this.starfallTimer.toFixed(1)}s`,
         tone: 'cyan',
+      });
+    }
+    if (this.eclipseRelics?.length > 0) {
+      buffs.push({
+        id: 'relics',
+        label: '✦ RELICS',
+        val: `×${this.eclipseRelics.length}`,
+        tone: 'gold',
       });
     }
     if ((this.purgeChainCount || 0) >= 10 && this.purgeChainTimer > 0.05) {

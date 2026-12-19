@@ -181,6 +181,22 @@ export function getGroupTalentEffects(abilityId, talentRanks = {}) {
       twinPct: RANK_VALS.cs_twin[rk('cs_crossfire')] || 0,
     };
   }
+  if (abilityId === 'astral_meteor') {
+    const impR = rk('am_impact');
+    const crR = rk('am_crater');
+    const catR = rk('am_cataclysm');
+    const grR = rk('am_gravity');
+    const supR = rk('am_supernova');
+    return {
+      dmgMul: 1 + impR * 0.1,
+      radiusMul: 1 + impR * 0.1,
+      craterDps: [0, 6, 10, 15, 22][crR] || 0,
+      clusterEvery: [0, 4, 3, 3, 2][catR] || 0,
+      pullStrength: [0, 85, 125, 165, 210][grR] || 0,
+      vulnBonus: [0, 0.18, 0.26, 0.34, 0.44][supR] || 0,
+      bossBonus: [0, 0.15, 0.22, 0.3, 0.4][supR] || 0,
+    };
+  }
   if (abilityId === 'gravity_harvest') {
     const shR = rk('gh_shimmer');
     const novR = rk('gh_nova');

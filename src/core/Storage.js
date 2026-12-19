@@ -33,6 +33,7 @@ const DEFAULT_DATA = {
   cursorGlide: false,
   bloomLevel: 0.65,
   screenShake: true,
+  damageNumbers: true,
   gameMode: GAME_MODES.ARCADE,
   selectedDifficulty: 'normal',
   tutorialCompleted: false,
@@ -115,6 +116,8 @@ class StorageService {
       merged.bloomLevel = Number.isFinite(rawBloom) ? clamp(rawBloom, 0, 1) : DEFAULT_DATA.bloomLevel;
       merged.screenShake =
         typeof parsed.screenShake === 'boolean' ? parsed.screenShake : DEFAULT_DATA.screenShake;
+      merged.damageNumbers =
+        typeof parsed.damageNumbers === 'boolean' ? parsed.damageNumbers : DEFAULT_DATA.damageNumbers;
       if (!VALID_MODES.has(merged.gameMode)) {
         merged.gameMode = GAME_MODES.ARCADE;
       }
@@ -308,6 +311,15 @@ class StorageService {
 
   set screenShake(val) {
     this.data.screenShake = Boolean(val);
+    this._save();
+  }
+
+  get damageNumbers() {
+    return this.data.damageNumbers !== false;
+  }
+
+  set damageNumbers(val) {
+    this.data.damageNumbers = Boolean(val);
     this._save();
   }
 

@@ -96,6 +96,17 @@ export class InputController {
         return;
       }
 
+      if (target.ui.isSanctuaryOpen?.() && !e.repeat) {
+        if (code === 'ArrowRight' || code === 'KeyD') {
+          target.ui.cycleSanctuaryTab?.(1);
+          return;
+        }
+        if (code === 'ArrowLeft' || code === 'KeyA') {
+          target.ui.cycleSanctuaryTab?.(-1);
+          return;
+        }
+      }
+
       if (code === 'Escape' || code === 'KeyP') {
         if (target.ui.isSanctuaryOpen?.()) {
           target.ui.closeSanctuary();

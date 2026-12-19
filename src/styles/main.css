@@ -4489,6 +4489,155 @@ button.loadout-chip.is-inspected {
   border-radius: 999px;
 }
 
+/* =========================================================
+   SANCTUARY CODEX (SYNERGY RECIPES, EVENTS & BESTIARY)
+   ========================================================= */
+.sanctuary-codex {
+  display: flex;
+  flex-direction: column;
+  gap: 0.72rem;
+}
+
+.codex-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.62rem;
+}
+
+.codex-card {
+  position: relative;
+  padding: 0.68rem 0.85rem;
+  border-radius: 12px;
+  background: linear-gradient(165deg, rgba(10, 20, 42, 0.78), rgba(6, 11, 26, 0.9));
+  border: 1px solid rgba(130, 225, 235, 0.18);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 0.36rem;
+}
+
+.codex-card.is-gold {
+  border-color: rgba(255, 220, 125, 0.34);
+}
+
+.codex-card.is-violet {
+  border-color: rgba(208, 138, 255, 0.32);
+}
+
+.codex-card.is-rose {
+  border-color: rgba(255, 110, 148, 0.34);
+}
+
+.codex-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.codex-card-name {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #eefcff;
+}
+
+.codex-pair-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.26rem;
+  flex-wrap: wrap;
+}
+
+.codex-ab-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.24rem;
+  padding: 0.14rem 0.42rem;
+  border-radius: 999px;
+  background: rgba(8, 16, 36, 0.85);
+  border: 1px solid color-mix(in srgb, var(--ab-col, #5df7eb) 42%, transparent);
+  font-size: 0.54rem;
+  font-weight: 600;
+  color: rgba(230, 246, 255, 0.92);
+}
+
+.codex-ab-pill svg {
+  width: 0.78rem;
+  height: 0.78rem;
+  color: var(--ab-col, #5df7eb);
+  flex-shrink: 0;
+}
+
+.codex-plus {
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: rgba(255, 224, 140, 0.75);
+}
+
+.codex-tag {
+  font-size: 0.52rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  padding: 0.1rem 0.42rem;
+  border-radius: 999px;
+  background: rgba(93, 247, 235, 0.12);
+  border: 1px solid rgba(93, 247, 235, 0.32);
+  color: #9efff5;
+  white-space: nowrap;
+}
+
+.codex-tag.is-gold {
+  background: rgba(255, 214, 120, 0.14);
+  border-color: rgba(255, 214, 120, 0.42);
+  color: #ffe699;
+}
+
+.codex-tag.is-violet {
+  background: rgba(208, 138, 255, 0.14);
+  border-color: rgba(208, 138, 255, 0.42);
+  color: #e6c2ff;
+}
+
+.codex-tag.is-rose {
+  background: rgba(255, 102, 142, 0.14);
+  border-color: rgba(255, 102, 142, 0.44);
+  color: #ffbdd0;
+}
+
+.codex-card-desc {
+  margin: 0;
+  font-size: 0.66rem;
+  line-height: 1.4;
+  color: rgba(206, 232, 246, 0.8);
+}
+
+@media (max-width: 760px) {
+  .codex-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pause-run-meta {
+  margin: -0.35rem 0 0.75rem;
+  font-size: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: rgba(166, 232, 242, 0.78);
+  font-variant-numeric: tabular-nums;
+}
+
+.sanctuary-item.is-affordable {
+  border-color: rgba(93, 247, 235, 0.34);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42), 0 0 18px rgba(93, 247, 235, 0.08);
+}
+
+.sanctuary-item.is-affordable:hover {
+  border-color: rgba(255, 224, 140, 0.56);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.48), 0 0 22px rgba(255, 214, 120, 0.14);
+}
+
 @keyframes ribbonPop {
   0% {
     opacity: 0;

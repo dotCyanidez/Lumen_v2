@@ -77,6 +77,23 @@ export const SPIRIT_ASPECTS = [
     colorHex: 0xff9ec7,
     accentHex: 0xffe699,
   },
+  {
+    id: 'reaper',
+    name: 'Eclipse Reaper',
+    tag: '+15% DMG',
+    desc: '+15% Ability DMG · 3 Dashes · 80 HP',
+    unlockLuminance: 2400,
+    maxHealth: 80,
+    dashCharges: 3,
+    dashSpeedMul: 1.18,
+    dashRechargeMul: 0.88,
+    speedMul: 1.14,
+    magnetMul: 1.0,
+    arcReachMul: 1.1,
+    dmgMul: 1.15,
+    colorHex: 0xff5a87,
+    accentHex: 0xffe699,
+  },
 ];
 
 export const MAX_ABILITY_SLOTS = 6;
@@ -169,6 +186,14 @@ export const BLESSINGS = [
     tag: 'DAMAGE · PIERCE',
     desc: 'Fires a piercing radiant beam lance through up to 3 aligned shadows.',
   },
+  {
+    id: 'astral_meteor',
+    name: 'Astral Meteor',
+    category: 'damage',
+    tag: 'DAMAGE · AOE BLAST',
+    desc: 'Calls down a delayed celestial meteor onto nearby shadows for heavy AoE impact.',
+    colorHex: 0xff7b54,
+  },
 
   // Unlockable Utility & Sanctuary Cores
   {
@@ -218,6 +243,7 @@ export const ABILITY_EVOLUTIONS = {
   seeker_barrage: { name: 'Starburst', desc: 'Needles burst in a tight starlight splash on hit.' },
   starbloom_spores: { name: 'Chain Pollen', desc: 'Detonating blooms fire seeking sparks.' },
   celestial_spear: { name: 'Afterglow Lance', desc: 'Beam wake lingers & scorches crossing shadows.' },
+  astral_meteor: { name: 'Starfall Crater', desc: 'Meteors leave burning Starfire Craters & drop Twin Meteors at LV 10.' },
   gravity_harvest: { name: 'Orbital Singularity', desc: 'Every 10 motes collected unleashes a 150px Gravity Nova & pull.' },
   aegis_bloom: { name: 'Sanctuary Aura', desc: 'Ward block heals +12 HP and cuts Ward recharge by 20%.' },
   astral_shield: { name: 'Prismatic Bulwark', desc: '+15 Max Shield & emits a 140px static pulse on full recharge or break.' },
@@ -421,6 +447,23 @@ export const ABILITY_TALENTS = [
     'Simultaneously fires a second Celestial Spear at another nearby threat.',
     (r) => `Fires 2nd intersecting Spear (${step([45, 60, 75, 95], r)}% dmg)`),
 
+  // 8. Astral Meteor (Starfire Crater vs Singularity Supernova)
+  tn('astral_meteor', 'am_impact', 'root', 'Meteor Mass', 'force', scaleCosts(T1_COSTS, 1.2), null,
+    'Amplifies Astral Meteor impact damage and expands its blast zone.',
+    (r) => `+${r * 10}% meteor dmg & +${r * 10}% blast radius`),
+  tn('astral_meteor', 'am_crater', 'leftMid', 'Starfire Crater', 'burn', scaleCosts(T2_COSTS, 1.2), 'am_impact',
+    'Meteor impacts ignite a lingering Starfire Crater that scorches shadows.',
+    (r) => `Leaves burning crater (${step([6, 10, 15, 22], r)} DPS for 3.4s)`),
+  tn('astral_meteor', 'am_cataclysm', 'leftCap', 'Meteor Cluster', 'prism', scaleCosts(T3_COSTS, 1.2), 'am_crater',
+    'Periodically rains 2 bonus mini-meteors around the main impact crater.',
+    (r) => `Every ${step(['4th', '3rd', '3rd', '2nd'], r)} cast drops +2 mini-meteors (55% dmg)`),
+  tn('astral_meteor', 'am_gravity', 'rightMid', 'Singularity Draw', 'tempo', scaleCosts(T2_COSTS, 1.2), 'am_impact',
+    'Target reticle pulls nearby shadows inward before the meteor slams down.',
+    (r) => `Pulls shadows inward (${step([85, 125, 165, 210], r)} pull force)`),
+  tn('astral_meteor', 'am_supernova', 'rightCap', 'Cataclysm Mark', 'shock', scaleCosts(T3_COSTS, 1.2), 'am_gravity',
+    'Meteor blasts apply Vulnerability and deal bonus burst damage to Elites & Bosses.',
+    (r) => `+${step([18, 26, 34, 44], r)}% Vulnerability & +${step([15, 22, 30, 40], r)}% Boss/Elite dmg`),
+
   // 8. Gravity Harvest (Luminous Alchemy vs Vacuum Supercharge)
   tn('gravity_harvest', 'gh_attractor', 'root', 'Starwell Magnet', 'hoard', T1_COSTS, null,
     'Expands Mote & Shard magnetic pull reach around Lumen.',
@@ -503,6 +546,8 @@ export const SPIRIT_TRAILS = [
   { id: 'stardust', name: 'Stardust Silk', cost: 140, desc: 'Glittering diamond & star glints.' },
   { id: 'prism', name: 'Prism Wake', cost: 240, desc: 'Dual-hue iridescent ribbon trail.' },
   { id: 'solar', name: 'Solar Corona', cost: 360, desc: 'Incandescent flare sparks.' },
+  { id: 'void_ribbon', name: 'Void Ribbon', cost: 480, desc: 'Swirling amethyst-indigo plasma wake.' },
+  { id: 'aurora', name: 'Aurora Weave', cost: 620, desc: 'Shifting emerald, cyan & gold light veil.' },
 ];
 
 export const SPIRIT_PALETTES = [
@@ -511,6 +556,9 @@ export const SPIRIT_PALETTES = [
   { id: 'solar_amber', name: 'Solar Amber', cost: 170, colorHex: 0xffc864, accentHex: 0xfff3ba },
   { id: 'nebula_rose', name: 'Nebula Rose', cost: 250, colorHex: 0xff84c8, accentHex: 0x8ef7ff },
   { id: 'astral_jade', name: 'Astral Jade', cost: 330, colorHex: 0x6cffb6, accentHex: 0xeeff99 },
+  { id: 'void_amethyst', name: 'Void Amethyst', cost: 420, colorHex: 0xc58aff, accentHex: 0x7ef7ff },
+  { id: 'crimson_eclipse', name: 'Crimson Eclipse', cost: 520, colorHex: 0xff4f7b, accentHex: 0xffd166 },
+  { id: 'celestial_gold', name: 'Celestial Gold', cost: 680, colorHex: 0xffe599, accentHex: 0xffffff },
 ];
 
 export const OVERDRIVE_WAVES = [
@@ -567,6 +615,9 @@ export const DAILY_TWISTS = [
   { id: 'long_solstice', name: 'Long Solstice', desc: '+15% EXP Gain · +12% Magnet Reach', magnetMul: 1.12, expMul: 1.15 },
   { id: 'nimble_current', name: 'Nimble Current', desc: '+12% Move & Dash Recharge · +10% Ability DMG', speedMul: 1.12, dashRateMul: 1.12, dmgMul: 1.1 },
   { id: 'volatile_void', name: 'Volatile Void', desc: '+15% Ability DMG · +15% Shadow Speed', dmgMul: 1.15, enemySpeedMul: 1.15 },
+  { id: 'solar_overdrive', name: 'Solar Overdrive', desc: '+22% Ability DMG · +12% Fire Rate · +18% Shadow Speed', dmgMul: 1.22, hasteMul: 1.12, enemySpeedMul: 1.18 },
+  { id: 'luminous_tide', name: 'Luminous Tide', desc: '+22% EXP Gain · +18% Mote Score · +10% Dash Recharge', expMul: 1.22, moteScoreMul: 1.18, dashRateMul: 1.1 },
+  { id: 'hyper_drift', name: 'Hyper Drift', desc: '+18% Move Speed · +20% Dash Recharge · +12% Shadow Speed', speedMul: 1.18, dashRateMul: 1.2, enemySpeedMul: 1.12 },
 ];
 
 export function getDailyTwist(dateKey = '') {
@@ -592,6 +643,14 @@ export const MILESTONES = [
 ];
 
 export const MILESTONES_BY_ID = Object.fromEntries(MILESTONES.map((m) => [m.id, m]));
+
+export const ECLIPSE_RELICS = [
+  { id: 'eclipse_lens', name: 'Eclipse Lens', desc: '+10% Ability DMG & +8% Reach', dmgMul: 1.1, reachMul: 1.08 },
+  { id: 'chrono_shard', name: 'Chrono Shard', desc: '+10% Fire Rate & +12% Dash Recharge', hasteMul: 1.1, dashRateMul: 1.12 },
+  { id: 'solar_heart', name: 'Solar Heart', desc: '+25 Max HP & +25 Instant Heal', maxHpAdd: 25 },
+  { id: 'void_prism', name: 'Void Prism', desc: '+18% EXP Gain & +15% Magnet Reach', expMul: 1.18, magnetMul: 1.15 },
+  { id: 'astral_crown', name: 'Astral Crown', desc: '+12% Score Multiplier & +1 Free Reroll', scoreMul: 1.12, rerollAdd: 1 },
+];
 
 export const ABILITY_SYNERGIES = [
   {
@@ -635,6 +694,27 @@ export const ABILITY_SYNERGIES = [
     pair: ['echo_conduit', 'voltaic_chain'],
     minRank: 3,
     desc: 'Voltaic Arc gains +25% bounce reach & discharges a secondary 60% Echo Chain.',
+  },
+  {
+    id: 'aegis_supernova',
+    name: 'Aegis Supernova',
+    pair: ['aegis_bloom', 'astral_pulse'],
+    minRank: 3,
+    desc: 'Astral Pulse expands +22% wider and deals +18% bonus damage.',
+  },
+  {
+    id: 'starfall_lance',
+    name: 'Starfall Lance',
+    pair: ['celestial_spear', 'seeker_barrage'],
+    minRank: 3,
+    desc: 'Celestial Spear gains +20% beam width & +22% pierce damage.',
+  },
+  {
+    id: 'meteor_tempest',
+    name: 'Cataclysm Arc',
+    pair: ['astral_meteor', 'voltaic_chain'],
+    minRank: 3,
+    desc: 'Astral Meteor impacts unleash a 3-target chaining lightning arc (45% meteor dmg).',
   },
 ];
 

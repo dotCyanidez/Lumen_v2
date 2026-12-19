@@ -1,6 +1,9 @@
 import {
+  ABILITY_SYNERGIES,
   ABILITY_TALENT_GROUPS,
   ABILITY_TALENTS_BY_ID,
+  ECLIPSE_RELICS,
+  MILESTONES,
   SANCTUARY_UPGRADES,
   SPIRIT_ASPECTS,
   SPIRIT_PALETTES,
@@ -60,6 +63,20 @@ function buildTrailPreviewHtml(trailId) {
       <circle cx="52" cy="17" r="2.8" fill="#ffe699"/><circle cx="88" cy="36" r="2.4" fill="#ff9457"/>
       <circle cx="128" cy="16" r="2.6" fill="#fff3ba"/><circle cx="164" cy="22" r="6" fill="#fff"/>
     </svg>`,
+    void_ribbon: `<svg class="look-trail-svg" viewBox="0 0 180 54" fill="none">
+      <defs><linearGradient id="pvVoidG" x1="0" y1="0" x2="180" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#4e1d8c"/><stop offset="55%" stop-color="#b86bff"/><stop offset="100%" stop-color="#9ef7ff"/></linearGradient></defs>
+      <path d="M12 36 Q 58 10, 104 32 T 164 22" stroke="url(#pvVoidG)" stroke-width="13" stroke-linecap="round" opacity="0.32"/>
+      <path d="M12 36 Q 58 10, 104 32 T 164 22" stroke="url(#pvVoidG)" stroke-width="4" stroke-linecap="round"/>
+      <path d="M16 32 Q 62 18, 106 24 T 164 22" stroke="#e4b8ff" stroke-width="1.6" stroke-dasharray="4 4" stroke-linecap="round" opacity="0.8"/>
+      <circle cx="164" cy="22" r="5.5" fill="#fff"/>
+    </svg>`,
+    aurora: `<svg class="look-trail-svg" viewBox="0 0 180 54" fill="none">
+      <defs><linearGradient id="pvAuroraG" x1="0" y1="0" x2="180" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#42f59e"/><stop offset="50%" stop-color="#5df7eb"/><stop offset="100%" stop-color="#ffe699"/></linearGradient></defs>
+      <path d="M12 38 Q 56 12, 102 28 T 164 22" stroke="url(#pvAuroraG)" stroke-width="14" stroke-linecap="round" opacity="0.28"/>
+      <path d="M12 38 Q 56 12, 102 28 T 164 22" stroke="url(#pvAuroraG)" stroke-width="4.2" stroke-linecap="round"/>
+      <path d="M18 30 Q 62 20, 108 34 T 164 22" stroke="#b8ffda" stroke-width="1.8" stroke-linecap="round" opacity="0.75"/>
+      <circle cx="164" cy="22" r="5.5" fill="#fff"/>
+    </svg>`,
   };
   return `<div class="look-preview look-preview--trail">${styles[trailId] || styles.mist}</div>`;
 }
@@ -113,7 +130,8 @@ export function makeSanctuaryCard({
   onAction,
 }) {
   const card = document.createElement('div');
-  card.className = `sanctuary-item${equipped ? ' is-equipped' : ''}`;
+  const affordable = !disabled && !equipped;
+  card.className = `sanctuary-item${equipped ? ' is-equipped' : ''}${affordable ? ' is-affordable' : ''}`;
   if (visualHtml) {
     card.insertAdjacentHTML('beforeend', visualHtml);
   }
@@ -440,6 +458,7 @@ export function renderSanctuary(elements, sanctuaryVM, payload = {}, callbacks =
     bestTime = 0,
     totalElitesDefeated = 0,
     runHistory = [],
+    claimedMilestones = [],
   } = payload;
 
   sanctuaryVM.luminance.value = luminance;
@@ -579,7 +598,13 @@ export function renderSanctuary(elements, sanctuaryVM, payload = {}, callbacks =
       totalElitesDefeated,
       lifetimeLuminance,
       runHistory,
+      claimedMilestones,
     });
+  }
+
+  if (elements.codexEl && !elements.codexEl.dataset.built) {
+    elements.codexEl.dataset.built = '1';
+    renderCodexPane(elements.codexEl);
   }
 }
 
@@ -602,7 +627,14 @@ function formatArchiveWhen(ts) {
 
 function renderArchivePane(
   container,
-  { highScore = 0, bestTime = 0, totalElitesDefeated = 0, lifetimeLuminance = 0, runHistory = [] }
+  {
+    highScore = 0,
+    bestTime = 0,
+    totalElitesDefeated = 0,
+    lifetimeLuminance = 0,
+    runHistory = [],
+    claimedMilestones = [],
+  }
 ) {
   container.innerHTML = '';
 
@@ -632,93 +664,232 @@ function renderArchivePane(
     empty.className = 'archive-empty';
     empty.textContent = 'Complete a run to archive your score, build loadout, and top DPS ability here.';
     container.appendChild(empty);
-    return;
-  }
+  } else {
+    const list = document.createElement('div');
+    list.className = 'archive-list';
+    const bestRunScore = Math.max(0, ...runHistory.map((r) => Number(r.score) || 0));
 
-  const list = document.createElement('div');
-  list.className = 'archive-list';
-  const bestRunScore = Math.max(0, ...runHistory.map((r) => Number(r.score) || 0));
+    for (const run of runHistory) {
+      const isBest = bestRunScore > 0 && (Number(run.score) || 0) === bestRunScore;
+      const row = document.createElement('div');
+      row.className = `archive-row${isBest ? ' is-best' : ''}`;
 
-  for (const run of runHistory) {
-    const isBest = bestRunScore > 0 && (Number(run.score) || 0) === bestRunScore;
-    const row = document.createElement('div');
-    row.className = `archive-row${isBest ? ' is-best' : ''}`;
+      const left = document.createElement('div');
+      left.className = 'archive-row-score';
+      const scoreEl = document.createElement('strong');
+      scoreEl.className = 'archive-score-num';
+      scoreEl.textContent = Math.floor(run.score || 0).toLocaleString();
+      left.appendChild(scoreEl);
+      if (isBest) {
+        const crown = document.createElement('span');
+        crown.className = 'archive-best-tag';
+        crown.textContent = '★ BEST';
+        left.appendChild(crown);
+      } else if (run.medalName) {
+        const medal = document.createElement('span');
+        medal.className = 'archive-medal-tag';
+        medal.textContent = run.medalName.toUpperCase();
+        left.appendChild(medal);
+      }
 
-    const left = document.createElement('div');
-    left.className = 'archive-row-score';
-    const scoreEl = document.createElement('strong');
-    scoreEl.className = 'archive-score-num';
-    scoreEl.textContent = Math.floor(run.score || 0).toLocaleString();
-    left.appendChild(scoreEl);
-    if (isBest) {
-      const crown = document.createElement('span');
-      crown.className = 'archive-best-tag';
-      crown.textContent = '★ BEST';
-      left.appendChild(crown);
-    } else if (run.medalName) {
-      const medal = document.createElement('span');
-      medal.className = 'archive-medal-tag';
-      medal.textContent = run.medalName.toUpperCase();
-      left.appendChild(medal);
+      const mid = document.createElement('div');
+      mid.className = 'archive-row-meta';
+      const tags = document.createElement('div');
+      tags.className = 'archive-tags';
+      const modeLabel = (run.mode || 'arcade').toUpperCase();
+      const diffLabel = (run.diffName || 'Normal').toUpperCase();
+      const odTag = run.overdriveTier > 0 ? `OD+${run.overdriveTier}` : `PH ${run.phaseCode || '01'}`;
+      tags.innerHTML = `
+        <span class="archive-tag is-spirit">${run.spiritName || 'Lumen Wisp'}</span>
+        <span class="archive-tag">${modeLabel} · ${diffLabel}</span>
+        <span class="archive-tag is-cyan">${formatArchiveTime(run.time)} · ${odTag} · LV ${run.level || 1}</span>
+      `;
+      mid.appendChild(tags);
+
+      if (run.topAbilityId || run.shrines > 0 || run.lum > 0) {
+        const parts = [];
+        if (run.topAbilityId) {
+          const topInfo = getAbilityInfo(run.topAbilityId);
+          parts.push(
+            `Top DPS: ${topInfo?.name || run.topAbilityId}${run.topAbilityShare ? ` (${run.topAbilityShare}%)` : ''}`
+          );
+        }
+        if (run.shrines > 0) {
+          parts.push(`${run.shrines} Shrine${run.shrines > 1 ? 's' : ''}`);
+        }
+        if (run.lum > 0) {
+          parts.push(`+${run.lum.toLocaleString()} LUM`);
+        }
+        const topLine = document.createElement('div');
+        topLine.className = 'archive-top-dps';
+        topLine.textContent = parts.join(' · ');
+        mid.appendChild(topLine);
+      }
+
+      const build = document.createElement('div');
+      build.className = 'archive-row-build';
+      const abilities = Array.isArray(run.abilities) ? run.abilities : [];
+      for (const [abId, rank] of abilities) {
+        const info = getAbilityInfo(abId);
+        const chip = document.createElement('span');
+        chip.className = `archive-ab-chip${rank >= 10 ? ' is-supernova' : rank >= 5 ? ' is-ascended' : ''}`;
+        chip.title = `${info?.name || abId} · LV ${rank}`;
+        const col = hexToCss(info?.colorHex || 0x5df7eb);
+        chip.style.setProperty('--ab-col', col);
+        chip.innerHTML = `<span class="archive-ab-ico">${ABILITY_ICONS[abId] || ''}</span><span class="archive-ab-lv">${rank}</span>`;
+        build.appendChild(chip);
+      }
+
+      const when = document.createElement('span');
+      when.className = 'archive-when';
+      when.textContent = formatArchiveWhen(run.ts);
+
+      row.append(left, mid, build, when);
+      list.appendChild(row);
     }
 
-    const mid = document.createElement('div');
-    mid.className = 'archive-row-meta';
-    const tags = document.createElement('div');
-    tags.className = 'archive-tags';
-    const modeLabel = (run.mode || 'arcade').toUpperCase();
-    const diffLabel = (run.diffName || 'Normal').toUpperCase();
-    const odTag = run.overdriveTier > 0 ? `OD+${run.overdriveTier}` : `PH ${run.phaseCode || '01'}`;
-    tags.innerHTML = `
-      <span class="archive-tag is-spirit">${run.spiritName || 'Lumen Wisp'}</span>
-      <span class="archive-tag">${modeLabel} · ${diffLabel}</span>
-      <span class="archive-tag is-cyan">${formatArchiveTime(run.time)} · ${odTag} · LV ${run.level || 1}</span>
+    container.appendChild(list);
+  }
+
+  // Milestones & Bounties Tracker
+  const claimedSet = new Set(claimedMilestones || []);
+  const mHead = document.createElement('div');
+  mHead.className = 'sanctuary-subhead';
+  mHead.textContent = `✦ SANCTUARY MILESTONES (${claimedSet.size}/${MILESTONES.length})`;
+  container.appendChild(mHead);
+
+  const mGrid = document.createElement('div');
+  mGrid.className = 'codex-grid';
+  for (const m of MILESTONES) {
+    const done = claimedSet.has(m.id);
+    const card = document.createElement('div');
+    card.className = `codex-card${done ? ' is-gold' : ''}`;
+    card.innerHTML = `
+      <div class="codex-card-head">
+        <strong class="codex-card-name">${done ? '✓ ' : ''}${m.name}</strong>
+        <span class="codex-tag${done ? ' is-gold' : ''}">${done ? 'CLAIMED' : `+${m.reward} LUM`}</span>
+      </div>
+      <p class="codex-card-desc">${m.desc}</p>
     `;
-    mid.appendChild(tags);
-
-    if (run.topAbilityId || run.shrines > 0 || run.lum > 0) {
-      const parts = [];
-      if (run.topAbilityId) {
-        const topInfo = getAbilityInfo(run.topAbilityId);
-        parts.push(
-          `Top DPS: ${topInfo?.name || run.topAbilityId}${run.topAbilityShare ? ` (${run.topAbilityShare}%)` : ''}`
-        );
-      }
-      if (run.shrines > 0) {
-        parts.push(`${run.shrines} Shrine${run.shrines > 1 ? 's' : ''}`);
-      }
-      if (run.lum > 0) {
-        parts.push(`+${run.lum.toLocaleString()} LUM`);
-      }
-      const topLine = document.createElement('div');
-      topLine.className = 'archive-top-dps';
-      topLine.textContent = parts.join(' · ');
-      mid.appendChild(topLine);
-    }
-
-    const build = document.createElement('div');
-    build.className = 'archive-row-build';
-    const abilities = Array.isArray(run.abilities) ? run.abilities : [];
-    for (const [abId, rank] of abilities) {
-      const info = getAbilityInfo(abId);
-      const chip = document.createElement('span');
-      chip.className = `archive-ab-chip${rank >= 10 ? ' is-supernova' : rank >= 5 ? ' is-ascended' : ''}`;
-      chip.title = `${info?.name || abId} · LV ${rank}`;
-      const col = hexToCss(info?.colorHex || 0x5df7eb);
-      chip.style.setProperty('--ab-col', col);
-      chip.innerHTML = `<span class="archive-ab-ico">${ABILITY_ICONS[abId] || ''}</span><span class="archive-ab-lv">${rank}</span>`;
-      build.appendChild(chip);
-    }
-
-    const when = document.createElement('span');
-    when.className = 'archive-when';
-    when.textContent = formatArchiveWhen(run.ts);
-
-    row.append(left, mid, build, when);
-    list.appendChild(row);
+    mGrid.appendChild(card);
   }
+  container.appendChild(mGrid);
+}
 
-  container.appendChild(list);
+const CODEX_EVENTS = [
+  { name: 'Solar Sanctum', tag: 'MAP SHRINE', tone: 'gold', desc: 'Hold inside for 2.6s: +45% HP heal, full Solar Dash refill, and 6.5s Solar Frenzy (+35% DMG & Haste).' },
+  { name: 'Astral Obelisk', tag: 'MAP SHRINE', tone: 'cyan', desc: 'Hold inside for 2.6s: map-wide Mote, Star, Prism & Shard vacuum + +30 LUM & +650 score.' },
+  { name: 'Tarot Reliquary', tag: 'MAP SHRINE', tone: 'violet', desc: 'Hold inside for 2.6s: instant Bonus Tarot Card Draft + +20 LUM.' },
+  { name: 'Starfall Shower', tag: 'PHASE 3+ EVENT', tone: 'cyan', desc: 'Rains 14 golden Light Motes + 1 Radiant Prism around Lumen over 4.4s.' },
+  { name: 'Void Rift', tag: 'ANOMALY PORTAL', tone: 'violet', desc: 'Solar Dash through the rift (or hold 1.8s) to trigger a Void Implosion, 2 Shards (+45 LUM) & +1,200 score.' },
+];
+
+const CODEX_ENEMIES = [
+  { name: 'Eclipse Core', tag: 'APEX BOSS', tone: 'gold', desc: 'Protected by scaled shield petals. Void Parry its shockwave ring or Solar Dash through it to crack 1 full petal.' },
+  { name: 'Void Harbinger', tag: 'ELITE', tone: 'violet', desc: 'Fires aimed void bolts & radial rings. Drops a Bonus Tarot Card. Spawns with Dreadnought past OD+10.' },
+  { name: 'Abyssal Dreadnought', tag: 'ELITE', tone: 'rose', desc: 'Armored juggernaut with crimson shield fins & telegraphed ramming charges. Drops a Bonus Tarot Card.' },
+  { name: 'Lancer', tag: 'INVULNERABLE HAZARD', tone: 'rose', desc: 'Untargetable railgun hazard! Read the crimson sightline and sidestep or Solar Dash across.' },
+  { name: 'Stalker & Manta', tag: 'SWARM', tone: 'cyan', desc: 'Relentless chasers and sweeping flankers that pressure your kiting lane.' },
+  { name: 'Sentinel & Warden', tag: 'HEAVY', tone: 'cyan', desc: 'High-HP anchors and shielded guardians that block corridors.' },
+  { name: 'Spitter & Artillery', tag: 'RANGED', tone: 'violet', desc: 'Fires void orbs and telegraphed mortar zones to punish standing still.' },
+  { name: 'Vortex', tag: 'GRAVITY', tone: 'violet', desc: 'Pulls Lumen inward with a gravity well — burn a Solar Dash to break free.' },
+];
+
+function renderCodexPane(container) {
+  container.innerHTML = '';
+
+  const synHead = document.createElement('div');
+  synHead.className = 'sanctuary-subhead';
+  synHead.textContent = `✦ SYNERGY RECIPES (${ABILITY_SYNERGIES.length} · LV 3 + LV 3)`;
+  container.appendChild(synHead);
+
+  const synGrid = document.createElement('div');
+  synGrid.className = 'codex-grid';
+  for (const s of ABILITY_SYNERGIES) {
+    const [aId, bId] = s.pair || [];
+    const aInfo = getAbilityInfo(aId);
+    const bInfo = getAbilityInfo(bId);
+    const aCol = hexToCss(aInfo?.colorHex || 0x5df7eb);
+    const bCol = hexToCss(bInfo?.colorHex || 0xffe699);
+    const card = document.createElement('div');
+    card.className = 'codex-card is-synergy';
+    card.innerHTML = `
+      <div class="codex-card-head">
+        <strong class="codex-card-name">◈ ${s.name}</strong>
+        <span class="codex-pair-icons">
+          <span class="codex-ab-pill" style="--ab-col:${aCol}">${ABILITY_ICONS[aId] || ''}<span>${aInfo?.name || aId}</span></span>
+          <span class="codex-plus">+</span>
+          <span class="codex-ab-pill" style="--ab-col:${bCol}">${ABILITY_ICONS[bId] || ''}<span>${bInfo?.name || bId}</span></span>
+        </span>
+      </div>
+      <p class="codex-card-desc">${s.desc}</p>
+    `;
+    synGrid.appendChild(card);
+  }
+  container.appendChild(synGrid);
+
+  const evHead = document.createElement('div');
+  evHead.className = 'sanctuary-subhead';
+  evHead.textContent = `✦ ECLIPSE BOSS RELICS (${ECLIPSE_RELICS.length} · STACKING PER CORE SHATTER)`;
+  container.appendChild(evHead);
+
+  const relGrid = document.createElement('div');
+  relGrid.className = 'codex-grid';
+  for (const rel of ECLIPSE_RELICS) {
+    const card = document.createElement('div');
+    card.className = 'codex-card is-gold';
+    card.innerHTML = `
+      <div class="codex-card-head">
+        <strong class="codex-card-name">✦ ${rel.name}</strong>
+        <span class="codex-tag is-gold">BOSS RELIC</span>
+      </div>
+      <p class="codex-card-desc">${rel.desc}</p>
+    `;
+    relGrid.appendChild(card);
+  }
+  container.appendChild(relGrid);
+
+  const arenaHead = document.createElement('div');
+  arenaHead.className = 'sanctuary-subhead';
+  arenaHead.textContent = `✦ ARENA EVENTS & CELESTIAL SHRINES (${CODEX_EVENTS.length})`;
+  container.appendChild(arenaHead);
+
+  const evGrid = document.createElement('div');
+  evGrid.className = 'codex-grid';
+  for (const ev of CODEX_EVENTS) {
+    const card = document.createElement('div');
+    card.className = `codex-card is-${ev.tone}`;
+    card.innerHTML = `
+      <div class="codex-card-head">
+        <strong class="codex-card-name">${ev.name}</strong>
+        <span class="codex-tag is-${ev.tone}">${ev.tag}</span>
+      </div>
+      <p class="codex-card-desc">${ev.desc}</p>
+    `;
+    evGrid.appendChild(card);
+  }
+  container.appendChild(evGrid);
+
+  const enHead = document.createElement('div');
+  enHead.className = 'sanctuary-subhead';
+  enHead.textContent = `✦ SHADOW BESTIARY & COUNTERPLAY`;
+  container.appendChild(enHead);
+
+  const enGrid = document.createElement('div');
+  enGrid.className = 'codex-grid';
+  for (const en of CODEX_ENEMIES) {
+    const card = document.createElement('div');
+    card.className = `codex-card is-${en.tone}`;
+    card.innerHTML = `
+      <div class="codex-card-head">
+        <strong class="codex-card-name">${en.name}</strong>
+        <span class="codex-tag is-${en.tone}">${en.tag}</span>
+      </div>
+      <p class="codex-card-desc">${en.desc}</p>
+    `;
+    enGrid.appendChild(card);
+  }
+  container.appendChild(enGrid);
 }
 
 export class SanctuaryModalView {
@@ -731,7 +902,10 @@ export class SanctuaryModalView {
       this.elements.panelEl?.classList.toggle('is-tree-mode', activeTab === 'talents');
       this.elements.panelEl?.classList.toggle(
         'is-looks-mode',
-        activeTab === 'looks' || activeTab === 'spirits' || activeTab === 'archive'
+        activeTab === 'looks' ||
+          activeTab === 'spirits' ||
+          activeTab === 'archive' ||
+          activeTab === 'codex'
       );
       for (const btn of this.elements.tabs || []) {
         btn.classList.toggle('active', btn.dataset.tab === activeTab);

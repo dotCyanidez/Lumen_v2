@@ -155,6 +155,21 @@ export function renderMinimap(canvas, ctx, m) {
     ctx.fill();
   }
 
+  // Void Rift vortex marker (if active)
+  if (m.rift) {
+    const rx = pad + m.rift.x * sx;
+    const ry = pad + m.rift.y * sy;
+    ctx.strokeStyle = '#e2a6ff';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(rx, ry, 6.8, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#9b4dff';
+    ctx.beginPath();
+    ctx.arc(rx, ry, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   // Spirit (Player) marker
   const px = pad + m.playerX * sx;
   const py = pad + m.playerY * sy;

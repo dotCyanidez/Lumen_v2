@@ -246,6 +246,45 @@ export class ParticleSystem {
       });
       return;
     }
+    if (trailStyle === 'void_ribbon') {
+      const palette = [0x9e5bff, 0x6236ff, 0x9ef7ff];
+      const col = palette[Math.floor(Math.random() * palette.length)];
+      this.spawn({
+        x: x + randRange(-8, 8),
+        y: y + randRange(-8, 8),
+        vx: -vx * 0.14 + randRange(-26, 26),
+        vy: -vy * 0.14 + randRange(-26, 26),
+        texture: Math.random() > 0.4 ? this.textures.glowTight : this.textures.diamond,
+        tint: col,
+        life: randRange(0.36, 0.64),
+        startScale: randRange(0.16, 0.28),
+        endScale: 0.01,
+        startAlpha: 0.58,
+        drag: 2.8,
+        spin: randRange(-6, 6),
+      });
+      return;
+    }
+    if (trailStyle === 'aurora') {
+      const palette = [0x42f59e, 0x5df7eb, 0xffe699];
+      const col = palette[Math.floor(Math.random() * palette.length)];
+      this.spawn({
+        x: x + randRange(-9, 9),
+        y: y + randRange(-9, 9),
+        vx: vx * 0.08 + randRange(-18, 18),
+        vy: vy * 0.08 + randRange(-28, -8),
+        texture: Math.random() > 0.5 ? this.textures.glowSoft : this.textures.sparkStar,
+        tint: col,
+        life: randRange(0.45, 0.78),
+        startScale: randRange(0.18, 0.34),
+        endScale: 0.03,
+        startAlpha: 0.44,
+        drag: 2.0,
+        buoyancy: -18,
+        spin: randRange(-3, 3),
+      });
+      return;
+    }
 
     this.spawn({
       x: x + randRange(-4, 4),
@@ -311,6 +350,35 @@ export class ParticleSystem {
         spin: randRange(-6, 6),
       });
     }
+  }
+
+  emitDashAfterimage(x, y, tint = COLORS.lumenCyan, scale = 0.56) {
+    this.spawn({
+      x,
+      y,
+      vx: 0,
+      vy: 0,
+      texture: this.textures.glowTight,
+      tint,
+      life: 0.28,
+      startScale: scale,
+      endScale: scale * 0.38,
+      startAlpha: 0.48,
+      drag: 0,
+    });
+    this.spawn({
+      x,
+      y,
+      vx: 0,
+      vy: 0,
+      texture: this.textures.ring,
+      tint: 0xffffff,
+      life: 0.24,
+      startScale: scale * 0.45,
+      endScale: scale * 0.85,
+      startAlpha: 0.36,
+      drag: 0,
+    });
   }
 
   emitDashBurst(x, y, angle) {

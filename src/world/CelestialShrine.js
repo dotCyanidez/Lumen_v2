@@ -55,7 +55,21 @@ export class CelestialShrineManager {
     });
     this.labelText.anchor.set(0.5);
     this.labelText.visible = false;
-    this.container.addChild(this.glowSprite, this.worldGfx, this.labelText);
+    this.riftLabelText = new Text({
+      text: '',
+      style: {
+        fontFamily: 'Outfit, sans-serif',
+        fontSize: 12,
+        fontWeight: '700',
+        letterSpacing: 2.0,
+        fill: '#e2a6ff',
+        align: 'center',
+        dropShadow: { color: 0x050312, alpha: 0.92, blur: 6, distance: 0 },
+      },
+    });
+    this.riftLabelText.anchor.set(0.5);
+    this.riftLabelText.visible = false;
+    this.container.addChild(this.glowSprite, this.worldGfx, this.labelText, this.riftLabelText);
 
     this.pointerContainer = new Container();
     this.pointerGfx = new Graphics();
@@ -64,6 +78,9 @@ export class CelestialShrineManager {
     this.activeShrine = null;
     this.spawnTimer = 38;
     this.shrineCounter = 0;
+    this.activeRift = null;
+    this.riftSpawnTimer = 78;
+    this.riftCounter = 0;
     this.time = 0;
   }
 
@@ -71,11 +88,45 @@ export class CelestialShrineManager {
     this.activeShrine = null;
     this.spawnTimer = 38;
     this.shrineCounter = 0;
+    this.activeRift = null;
+    this.riftSpawnTimer = 78;
+    this.riftCounter = 0;
     this.time = 0;
     this.glowSprite.visible = false;
     this.labelText.visible = false;
+    this.riftLabelText.visible = false;
     this.worldGfx.clear();
     this.pointerGfx.clear();
+  }
+
+  spawnRift(worldW, worldH, playerX, playerY) {
+    this.riftCounter++;
+    const pad = 280;
+    let rx = worldW * 0.5;
+    let ry = worldH * 0.5;
+    for (let attempt = 0; attempt < 18; attempt++) {
+      const cx = randRange(pad, Math.max(pad + 10, worldW - pad));
+      const cy = randRange(pad, Math.max(pad + 10, worldH - pad));
+      const d = Math.hypot(cx - playerX, cy - playerY);
+      if (d >= 560 && d <= 1450) {
+        rx = cx;
+        ry = cy;
+        break;
+      }
+      rx = cx;
+      ry = cy;
+    }
+    this.activeRift = {
+      id: this.riftCounter,
+      x: rx,
+      y: ry,
+      radius: 105,
+      progress: 0,
+      life: 44,
+      colorHex: 0xc87dff,
+      cssColor: '#e2a6ff',
+    };
+    return this.activeRift;
   }
 
   spawnShrine(worldW, worldH, playerX, playerY) {
@@ -114,7 +165,10 @@ export class CelestialShrineManager {
     return this.activeShrine;
   }
 
-  update(dt, { player, worldW, worldH, camX, camY, viewW, viewH, onSpawn, onClaim }) {
+  update(
+    dt,
+    { player, worldW, worldH, camX, camY, viewW, viewH, onSpawn, onClaim, onRiftSpawn, onRiftSeal }
+  ) {
     this.time += dt;
     this.worldGfx.clear();
     this.pointerGfx.clear();
@@ -127,42 +181,120 @@ export class CelestialShrineManager {
         const spawned = this.spawnShrine(worldW, worldH, player.x, player.y);
         onSpawn?.(spawned);
       }
-      return;
-    }
-
-    const s = this.activeShrine;
-    const dx = player.x - s.x;
-    const dy = player.y - s.y;
-    const dist = Math.hypot(dx, dy);
-    s.inZone = dist <= s.radius + 14;
-
-    if (s.inZone) {
-      s.progress = Math.min(1, s.progress + dt / CAPTURE_DURATION);
     } else {
-      s.progress = Math.max(0, s.progress - dt * 0.12);
-      s.life -= dt;
+      const s = this.activeShrine;
+      const dx = player.x - s.x;
+      const dy = player.y - s.y;
+      const dist = Math.hypot(dx, dy);
+      s.inZone = dist <= s.radius + 14;
+
+      if (s.inZone) {
+        s.progress = Math.min(1, s.progress + dt / CAPTURE_DURATION);
+      } else {
+        s.progress = Math.max(0, s.progress - dt * 0.12);
+        s.life -= dt;
+      }
+
+      if (s.progress >= 1) {
+        const claimed = s;
+        this.activeShrine = null;
+        this.spawnTimer = 50;
+        this.glowSprite.visible = false;
+        this.labelText.visible = false;
+        onClaim?.(claimed);
+      } else if (s.life <= 0) {
+        this.activeShrine = null;
+        this.spawnTimer = 42;
+        this.glowSprite.visible = false;
+        this.labelText.visible = false;
+      } else {
+        this._drawShrine(s);
+        this._drawOffscreenPointer(s, camX, camY, viewW, viewH);
+      }
     }
 
-    if (s.progress >= 1) {
-      const claimed = s;
-      this.activeShrine = null;
-      this.spawnTimer = 50;
-      this.glowSprite.visible = false;
-      this.labelText.visible = false;
-      onClaim?.(claimed);
-      return;
+    // Void Rift interactive portal event
+    if (!this.activeRift) {
+      this.riftLabelText.visible = false;
+      this.riftSpawnTimer -= dt;
+      if (this.riftSpawnTimer <= 0) {
+        const spawned = this.spawnRift(worldW, worldH, player.x, player.y);
+        onRiftSpawn?.(spawned);
+      }
+    } else {
+      const r = this.activeRift;
+      const dist = Math.hypot(player.x - r.x, player.y - r.y);
+      const dashSeal = player.dashTimer > 0 && dist <= r.radius + 8;
+      if (dashSeal) {
+        r.progress = 1;
+      } else if (dist <= r.radius + 12) {
+        r.progress = Math.min(1, r.progress + dt / 1.8);
+      } else {
+        r.progress = Math.max(0, r.progress - dt * 0.18);
+        r.life -= dt;
+      }
+
+      if (r.progress >= 1) {
+        const sealed = r;
+        this.activeRift = null;
+        this.riftSpawnTimer = 72;
+        this.riftLabelText.visible = false;
+        onRiftSeal?.(sealed);
+      } else if (r.life <= 0) {
+        this.activeRift = null;
+        this.riftSpawnTimer = 60;
+        this.riftLabelText.visible = false;
+      } else {
+        this._drawRift(r);
+        this._drawOffscreenPointer(r, camX, camY, viewW, viewH);
+      }
+    }
+  }
+
+  _drawRift(r) {
+    const g = this.worldGfx;
+    const fade = r.life < 5 ? clamp(r.life / 5, 0.25, 1) : 1;
+    const pulse = 0.88 + Math.sin(this.time * 4.4) * 0.12;
+
+    // Dark violet void vortex core
+    g.circle(r.x, r.y, 28 * pulse).fill({ color: 0x120624, alpha: 0.82 * fade });
+    g.circle(r.x, r.y, 28 * pulse).stroke({ width: 2.6, color: 0xe2a6ff, alpha: 0.9 * fade });
+
+    // Outer swirling portal rings
+    g.circle(r.x, r.y, r.radius).fill({ color: 0x9b4dff, alpha: 0.08 * fade });
+    g.circle(r.x, r.y, r.radius).stroke({ width: 1.8, color: 0xc87dff, alpha: 0.48 * fade });
+    g.circle(r.x, r.y, r.radius * 0.64).stroke({ width: 1.4, color: 0xff5a9c, alpha: 0.36 * fade });
+
+    // Spinning vortex blades
+    for (let i = 0; i < 6; i++) {
+      const a = this.time * 2.2 + (i * Math.PI) / 3;
+      const r1 = 30;
+      const r2 = r.radius * 0.88;
+      g.moveTo(r.x + Math.cos(a) * r1, r.y + Math.sin(a) * r1)
+        .lineTo(r.x + Math.cos(a + 0.36) * r2, r.y + Math.sin(a + 0.36) * r2)
+        .stroke({ width: 1.6, color: i % 2 === 0 ? 0xe2a6ff : 0xff6b9d, alpha: 0.45 * fade });
     }
 
-    if (s.life <= 0) {
-      this.activeShrine = null;
-      this.spawnTimer = 42;
-      this.glowSprite.visible = false;
-      this.labelText.visible = false;
-      return;
+    if (r.progress > 0.01) {
+      const startA = -Math.PI * 0.5;
+      g.arc(r.x, r.y, r.radius + 5, startA, startA + Math.PI * 2 * r.progress).stroke({
+        width: 4,
+        color: 0xffffff,
+        alpha: 0.92 * fade,
+        cap: 'round',
+      });
     }
 
-    this._drawShrine(s);
-    this._drawOffscreenPointer(s, camX, camY, viewW, viewH);
+    this.riftLabelText.visible = true;
+    this.riftLabelText.x = r.x;
+    this.riftLabelText.y = r.y - r.radius - 18;
+    this.riftLabelText.alpha = 0.9 * fade;
+    const label = r.progress > 0.05
+      ? `◈ SEALING RIFT · ${Math.round(r.progress * 100)}%`
+      : '◈ VOID RIFT · DASH THROUGH TO SEAL';
+    if (this.riftLabelText.text !== label) {
+      this.riftLabelText.text = label;
+    }
   }
 
   _drawShrine(s) {
@@ -346,5 +478,49 @@ export class CelestialShrineManager {
         .fill({ color: col, alpha: 0.9 * pulse })
         .stroke({ width: 1.3, color: 0xffffff, alpha: 0.8 * pulse });
     }
+  }
+
+  /** Draws a delicate gold diamond chevron toward the nearest off-screen Constellation Star. */
+  drawStarPointer(items, camX, camY, viewW, viewH) {
+    if (!items || items.length === 0) return;
+    const margin = 44;
+    let nearest = null;
+    let bestD = Infinity;
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (!it || !it.active || it.type !== 'star') continue;
+      const sx = it.x - camX + viewW * 0.5;
+      const sy = it.y - camY + viewH * 0.5;
+      if (sx >= margin && sx <= viewW - margin && sy >= margin && sy <= viewH - margin) {
+        return; // At least one star is already visible on screen
+      }
+      const d = Math.hypot(it.x - camX, it.y - camY);
+      if (d < bestD) {
+        bestD = d;
+        nearest = { sx, sy };
+      }
+    }
+    if (!nearest) return;
+
+    const angle = Math.atan2(nearest.sy - viewH * 0.5, nearest.sx - viewW * 0.5);
+    const halfW = viewW * 0.5 - 46;
+    const halfH = viewH * 0.5 - 58;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const scale = Math.min(
+      Math.abs(cos) > 0.001 ? halfW / Math.abs(cos) : 9999,
+      Math.abs(sin) > 0.001 ? halfH / Math.abs(sin) : 9999
+    );
+    const px = viewW * 0.5 + cos * scale;
+    const py = viewH * 0.5 + sin * scale;
+    const pulse = 0.65 + Math.sin(this.time * 4.8) * 0.35;
+    const g = this.pointerGfx;
+    g.moveTo(px, py - 7)
+      .lineTo(px + 7, py)
+      .lineTo(px, py + 7)
+      .lineTo(px - 7, py)
+      .closePath()
+      .fill({ color: 0xffe599, alpha: 0.85 * pulse })
+      .stroke({ width: 1.2, color: 0xffffff, alpha: 0.8 * pulse });
   }
 }

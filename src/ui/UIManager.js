@@ -118,6 +118,7 @@ export class UIManager {
     this.sanctuaryPalettesEl = document.getElementById('sanctuary-palettes-list');
     this.sanctuarySpiritsEl = document.getElementById('sanctuary-spirits-list');
     this.sanctuaryArchiveEl = document.getElementById('sanctuary-archive-list');
+    this.sanctuaryCodexEl = document.getElementById('sanctuary-codex-list');
     this.sanctuaryTabs = Array.from(document.querySelectorAll('.sanctuary-tab'));
     this.sanctuaryPanes = {
       upgrades: document.getElementById('sanctuary-tab-upgrades'),
@@ -125,12 +126,14 @@ export class UIManager {
       looks: document.getElementById('sanctuary-tab-looks'),
       spirits: document.getElementById('sanctuary-tab-spirits'),
       archive: document.getElementById('sanctuary-tab-archive'),
+      codex: document.getElementById('sanctuary-tab-codex'),
     };
     this.sanctuaryPanelEl = document.querySelector('#screen-sanctuary .sanctuary-panel');
 
     // Pause elements
     this.pauseScoreEl = document.getElementById('pause-score');
     this.pauseBestEl = document.getElementById('pause-best');
+    this.pauseRunMetaEl = document.getElementById('pause-run-meta');
     this.pauseLoadoutEl = document.getElementById('pause-loadout');
     this.pauseTooltipEl = document.getElementById('pause-tooltip');
     this.pauseSynergiesEl = document.getElementById('pause-synergies');
@@ -214,6 +217,8 @@ export class UIManager {
     this.lblSettingsGlide = document.getElementById('label-settings-glide');
     this.btnSettingsShake = document.getElementById('btn-settings-shake');
     this.lblSettingsShake = document.getElementById('label-settings-shake');
+    this.btnSettingsDmgNums = document.getElementById('btn-settings-dmgnums');
+    this.lblSettingsDmgNums = document.getElementById('label-settings-dmgnums');
     this.btnSettingsTips = document.getElementById('btn-settings-tips');
     this.lblSettingsTips = document.getElementById('label-settings-tips');
 
@@ -241,6 +246,7 @@ export class UIManager {
         palettesEl: this.sanctuaryPalettesEl,
         spiritsEl: this.sanctuarySpiritsEl,
         archiveEl: this.sanctuaryArchiveEl,
+        codexEl: this.sanctuaryCodexEl,
         tabs: this.sanctuaryTabs,
         panes: this.sanctuaryPanes,
       },
@@ -550,6 +556,7 @@ export class UIManager {
     this.btnSettingsMode?.addEventListener('click', click(this.callbacks.onToggleMode));
     this.btnSettingsGlide?.addEventListener('click', click(this.callbacks.onToggleGlide));
     this.btnSettingsShake?.addEventListener('click', () => this.callbacks.onToggleScreenShake?.());
+    this.btnSettingsDmgNums?.addEventListener('click', () => this.callbacks.onToggleDamageNumbers?.());
     this.btnSettingsTips?.addEventListener('click', () => this.callbacks.onToggleTutorialTips?.());
 
     this.touchDashBtn.addEventListener('pointerdown', (e) => {
@@ -569,6 +576,12 @@ export class UIManager {
     const gameMode = prefs.gameMode ?? GAME_MODES.ARCADE;
     this.settingsVM.sync(prefs);
     this.btnSettingsMode?.classList.toggle('is-on', gameMode !== GAME_MODES.ARCADE);
+    if (typeof prefs.damageNumbers === 'boolean') {
+      this.btnSettingsDmgNums?.classList.toggle('is-on', prefs.damageNumbers);
+      if (this.lblSettingsDmgNums) {
+        this.lblSettingsDmgNums.textContent = prefs.damageNumbers ? 'ON' : 'OFF';
+      }
+    }
     for (const btn of this.titleModeButtons) {
       btn.classList.toggle('active', btn.dataset.mode === gameMode);
     }
@@ -620,8 +633,14 @@ export class UIManager {
         notes.push(`${diffObj.label}: ${diffObj.shortDesc}`);
       }
       if (gameMode === GAME_MODES.DAILY && dailyTwist) {
+        const now = new Date();
+        const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+        const minsLeft = Math.max(1, Math.floor((midnight - now) / 60000));
+        const hrs = Math.floor(minsLeft / 60);
+        const mins = minsLeft % 60;
+        const resetTag = `Resets in ${hrs}h ${mins}m`;
         const doubleTag = firstDailyAvailable ? ' · FIRST DAILY 2× LUM!' : '';
-        notes.push(`DAILY TWIST — ${dailyTwist.name}: ${dailyTwist.desc}${doubleTag}`);
+        notes.push(`DAILY TWIST — ${dailyTwist.name}: ${dailyTwist.desc}${doubleTag} · ${resetTag}`);
       } else if (gameMode === GAME_MODES.ZEN) {
         notes.push('ZEN FLOW: Peaceful indefinite drift · 0.65× LUM');
       }
@@ -1121,6 +1140,15 @@ export class UIManager {
     this.sanctuaryView.renderSanctuary(payload);
   }
 
+  cycleSanctuaryTab(delta = 1) {
+    const order = ['upgrades', 'talents', 'looks', 'spirits', 'archive', 'codex'];
+    const cur = this.sanctuaryVM.activeTab.value || 'upgrades';
+    const idx = order.indexOf(cur);
+    const next = order[(idx + delta + order.length) % order.length];
+    this.callbacks.onUIClick?.();
+    this.sanctuaryView.setTab(next);
+  }
+
   setGameState(state, info = {}) {
     if (state !== GAME_STATES.PLAYING) {
       this.hudMixerPopover?.classList.add('hidden');
@@ -1165,6 +1193,17 @@ export class UIManager {
       this.pauseGameOverVM.syncPause({ score: info.score || 0, highScore: pauseBest });
       this.pauseScoreEl.textContent = Math.floor(info.score || 0).toLocaleString();
       this.pauseBestEl.textContent = pauseBest.toLocaleString();
+      if (this.pauseRunMetaEl) {
+        const metaParts = [
+          `TIME ${formatDuration(info.survivalTime || 0)}`,
+          `PURGED ${Math.floor(info.purgedCount || 0)}`,
+          `ELITES ${Math.floor(info.elitesDefeated || 0)}`,
+        ];
+        if ((info.shrinesClaimed || 0) > 0) metaParts.push(`SHRINES ${info.shrinesClaimed}`);
+        if ((info.peakChain || 0) >= 5) metaParts.push(`PEAK ×${info.peakChain}`);
+        this.pauseRunMetaEl.textContent = metaParts.join(' · ');
+        this.pauseRunMetaEl.classList.remove('hidden');
+      }
       this.pauseTooltipEl?.classList.add('hidden');
       this.renderLoadoutBar(this.pauseLoadoutEl, info.abilityRanks, {
         interactive: true,
@@ -1243,7 +1282,15 @@ export class UIManager {
       this.goRecordBadge.classList.toggle('hidden', !showBadge);
 
       this.goScoreEl.textContent = this.pauseGameOverVM.finalScoreText.value;
-      this.goPhaseEl.textContent = `Reached ${info.phaseName || 'First Spark'}${info.level ? ` · LV ${info.level}` : ''}`;
+      const phaseExtras = [];
+      if (info.level) phaseExtras.push(`LV ${info.level}`);
+      if ((info.eclipseRelicsCount || 0) > 0) {
+        phaseExtras.push(`${info.eclipseRelicsCount} Relic${info.eclipseRelicsCount > 1 ? 's' : ''}`);
+      }
+      if ((info.shrinesClaimed || 0) > 0) {
+        phaseExtras.push(`${info.shrinesClaimed} Shrine${info.shrinesClaimed > 1 ? 's' : ''}`);
+      }
+      this.goPhaseEl.textContent = `Reached ${info.phaseName || 'First Spark'}${phaseExtras.length ? ` · ${phaseExtras.join(' · ')}` : ''}`;
 
       const achievedMedal = info.medal?.achieved || null;
       if (this.goMedalPillEl) {

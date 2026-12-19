@@ -114,6 +114,15 @@ const PICKUP_CATALOG = [
     tag: 'MAP SHRINE',
     desc: 'Hold inside its ring for 2.6s to claim an instant Bonus Tarot Card Draft and +20 LUM.',
   },
+  {
+    id: 'void_rift',
+    name: 'Void Rift',
+    tint: 0xb86bff,
+    accent: 0xff5a9c,
+    scale: 0.9,
+    tag: 'ANOMALY PORTAL',
+    desc: 'Solar Dash through the swirling rift (or hold 1.8s) to trigger a Void Implosion, 2 Shards (+45 LUM) & +1,200 score.',
+  },
 ];
 
 const hexStr = (num) => `#${(num ?? 0x5ff7eb).toString(16).padStart(6, '0')}`;

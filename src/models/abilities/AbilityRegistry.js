@@ -5,6 +5,7 @@ import { AstralPulseAbility } from './AstralPulseAbility.js';
 import { SeekerBarrageAbility } from './SeekerBarrageAbility.js';
 import { StarbloomSporesAbility } from './StarbloomSporesAbility.js';
 import { CelestialSpearAbility } from './CelestialSpearAbility.js';
+import { AstralMeteorAbility } from './AstralMeteorAbility.js';
 import { EchoConduitPassive } from './EchoConduitPassive.js';
 
 /**
@@ -18,6 +19,7 @@ export const ABILITY_CLASSES = {
   seeker_barrage: SeekerBarrageAbility,
   starbloom_spores: StarbloomSporesAbility,
   celestial_spear: CelestialSpearAbility,
+  astral_meteor: AstralMeteorAbility,
   echo_conduit: EchoConduitPassive,
 };
 

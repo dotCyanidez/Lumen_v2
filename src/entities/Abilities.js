@@ -291,6 +291,7 @@ export class AbilityManager {
     this.abilities.seeker_barrage.reset(0.9);
     this.abilities.starbloom_spores.reset(0.65);
     this.abilities.celestial_spear.reset(1.1);
+    this.abilities.astral_meteor.reset(1.35);
     this.abilities.solar_orbitals.reset();
     this.abilities.echo_conduit.reset();
 
@@ -645,6 +646,7 @@ export class AbilityManager {
       projectiles: this.projectiles,
       spears: this.spears,
       pulses: this.pulses,
+      pendingMeteors: this.abilities.astral_meteor.pendingMeteors,
     });
   }
 }

@@ -79,6 +79,12 @@ export const ASPECT_DEFS = [
   add('celestial_spear', 'pierceAdd', 2, (v) => `+${v} Pierce`, (v) => `Celestial Spear pierces through +${v} more shadows.`, 0),
   pct('celestial_spear', 'widthMul', 11, (v) => `+${v}% Width`, (v) => `Celestial Spear beam sweeps ${v}% wider.`),
 
+  // Astral Meteor
+  pct('astral_meteor', 'dmgMul', 10, (v) => `+${v}% Damage`, (v) => `Astral Meteor blasts deal ${v}% more damage.`),
+  pct('astral_meteor', 'rateMul', 7, (v) => `${v}% Faster`, (v) => `Astral Meteor strikes ${v}% more often.`),
+  pct('astral_meteor', 'radiusMul', 10, (v) => `+${v}% Blast Area`, (v) => `Astral Meteor blast zone expands ${v}% wider.`),
+  add('astral_meteor', 'countAdd', 1, (v) => `+${v} Meteor${v > 1 ? 's' : ''}`, (v) => `Calls down +${v} additional Astral Meteor${v > 1 ? 's' : ''} per salvo.`, 0),
+
   // Utility Aspect Upgrades
   pct('gravity_harvest', 'magnetMul', 14, (v) => `+${v}% Magnet`, (v) => `+${v}% wider Light Mote & Star magnet reach.`),
   pct('gravity_harvest', 'expMul', 7, (v) => `+${v}% EXP`, (v) => `Earn ${v}% more EXP from purified shadows.`),
@@ -132,6 +138,7 @@ export function createDefaultBuildState() {
     seeker_barrage: { rank: 0, countAdd: 0, dmgMul: 1, rateMul: 1, speedMul: 1 },
     starbloom_spores: { rank: 0, dmgMul: 1, rateMul: 1, radiusMul: 1, maxAdd: 0 },
     celestial_spear: { rank: 0, dmgMul: 1, rateMul: 1, pierceAdd: 0, widthMul: 1 },
+    astral_meteor: { rank: 0, dmgMul: 1, rateMul: 1, radiusMul: 1, countAdd: 0 },
     gravity_harvest: { rank: 0, magnetMul: 1, expMul: 1, starPull: false },
     aegis_bloom: { rank: 0, wardRateMul: 1, dashGraceMul: 1, repulseMul: 1 },
     astral_shield: { rank: 0, shieldCapAdd: 0, shieldRegenMul: 1, shieldDelayMul: 1 },

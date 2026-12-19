@@ -836,6 +836,22 @@ export class EnemyCanvasRenderer {
         .moveTo(enemy.x, enemy.y - r)
         .arc(enemy.x, enemy.y, r, startA, startA + Math.PI * 2 * ratio)
         .stroke({ width: arcW, color: arcColor, alpha: enemy.isElite ? 0.92 : alpha });
+
+      // Rotating arcane ground rune aura beneath Elites
+      if (enemy.isElite) {
+        const sides = enemy.kind === 'harbinger' ? 6 : 8;
+        const runeR = r + 11;
+        const runeCol = enemy.kind === 'harbinger' ? 0xd57eff : 0xff5a82;
+        const spin = (enemy.age || 0) * (enemy.kind === 'harbinger' ? 0.65 : -0.45);
+        for (let s = 0; s < sides; s++) {
+          const a1 = spin + (s * Math.PI * 2) / sides;
+          const a2 = spin + (((s + 2) % sides) * Math.PI * 2) / sides;
+          this.telegraphGraphics
+            .moveTo(enemy.x + Math.cos(a1) * runeR, enemy.y + Math.sin(a1) * runeR)
+            .lineTo(enemy.x + Math.cos(a2) * runeR, enemy.y + Math.sin(a2) * runeR)
+            .stroke({ width: 1.25, color: runeCol, alpha: 0.34 });
+        }
+      }
     }
   }
 

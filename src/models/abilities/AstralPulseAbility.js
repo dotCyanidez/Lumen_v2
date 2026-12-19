@@ -48,7 +48,11 @@ export class AstralPulseAbility extends BaseAbility {
     if (!this.tickCooldown(dt, ctx.hasteMul, rateMul)) return;
 
     const { player, enemies, particles, audio, globalDmgMul, reachMul, synergies, callbacks } = ctx;
-    const radius = Math.min(480, 155 * (st?.radiusMul || 1) * (fx?.radiusMul || 1)) * reachMul;
+    const hasAegisSyn = synergies?.has('aegis_supernova');
+    const synRadMul = hasAegisSyn ? 1.22 : 1;
+    const synDmgMul = hasAegisSyn ? 1.18 : 1;
+    const radius =
+      Math.min(540, 155 * (st?.radiusMul || 1) * (fx?.radiusMul || 1) * synRadMul) * reachMul;
     const trigger = enemies.findNearestTarget(player.x, player.y, radius * 0.94);
     if (!trigger) {
       this.timer = 0.12;
@@ -56,7 +60,7 @@ export class AstralPulseAbility extends BaseAbility {
     }
 
     this.timer = 3.25;
-    const dmg = this.computeBaseDamage(st, fx, globalDmgMul);
+    const dmg = +(this.computeBaseDamage(st, fx, globalDmgMul) * synDmgMul).toFixed(3);
     const knock =
       (fx?.vortexPull || 0) > 0
         ? -175

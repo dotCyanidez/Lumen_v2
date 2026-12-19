@@ -447,6 +447,15 @@
                     <span class="pill-indicator"></span>
                     <span>SCREEN SHAKE: <strong id="label-settings-shake">ON</strong></span>
                   </button>
+                  <button
+                    id="btn-settings-dmgnums"
+                    class="toggle-pill"
+                    type="button"
+                    title="Toggle floating damage numbers during combat"
+                  >
+                    <span class="pill-indicator"></span>
+                    <span>DAMAGE NUMBERS: <strong id="label-settings-dmgnums">ON</strong></span>
+                  </button>
                 </div>
               </div>
 
@@ -510,6 +519,7 @@
               <button class="sanctuary-tab" data-tab="looks" type="button">TRAILS &amp; PALETTES</button>
               <button class="sanctuary-tab" data-tab="spirits" type="button">SPIRITS</button>
               <button class="sanctuary-tab" data-tab="archive" type="button">ARCHIVE</button>
+              <button class="sanctuary-tab" data-tab="codex" type="button">CODEX</button>
             </div>
 
             <div class="sanctuary-body">
@@ -521,16 +531,19 @@
               </div>
               <div id="sanctuary-tab-looks" class="sanctuary-pane hidden">
                 <div class="sanctuary-subhead">✦ SPIRIT TRAILS</div>
-                <div id="sanctuary-trails-list" class="sanctuary-grid sanctuary-grid-4"></div>
+                <div id="sanctuary-trails-list" class="sanctuary-grid"></div>
                 <div class="sanctuary-subhead">✦ LUMINOUS PALETTES</div>
-                <div id="sanctuary-palettes-list" class="sanctuary-grid sanctuary-grid-5"></div>
+                <div id="sanctuary-palettes-list" class="sanctuary-grid sanctuary-grid-4"></div>
               </div>
               <div id="sanctuary-tab-spirits" class="sanctuary-pane hidden">
                 <div class="sanctuary-subhead">✦ SPIRIT ASPECTS</div>
-                <div id="sanctuary-spirits-list" class="sanctuary-grid sanctuary-grid-4"></div>
+                <div id="sanctuary-spirits-list" class="sanctuary-grid sanctuary-grid-5"></div>
               </div>
               <div id="sanctuary-tab-archive" class="sanctuary-pane hidden">
                 <div id="sanctuary-archive-list" class="sanctuary-archive"></div>
+              </div>
+              <div id="sanctuary-tab-codex" class="sanctuary-pane hidden">
+                <div id="sanctuary-codex-list" class="sanctuary-codex"></div>
               </div>
             </div>
 
@@ -559,6 +572,7 @@
                 <span id="pause-best" class="stat-value">0</span>
               </div>
             </div>
+            <div id="pause-run-meta" class="pause-run-meta hidden"></div>
 
             <div class="pause-loadout-wrap">
               <div id="pause-loadout" class="loadout-strip loadout-strip--panel" aria-label="Equipped abilities"></div>

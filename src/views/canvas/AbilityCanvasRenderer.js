@@ -159,8 +159,40 @@ export class AbilityCanvasRenderer {
     projectiles,
     spears,
     pulses,
+    pendingMeteors = [],
   }) {
     this.fxGraphics.clear();
+
+    // Pending Astral Meteor targeting reticles & descending comet streaks
+    for (let i = 0; i < pendingMeteors.length; i++) {
+      const m = pendingMeteors[i];
+      const t = Math.min(1, Math.max(0, m.age / Math.max(0.01, m.delay)));
+      const col = m.color || 0xff6b52;
+      // Outer blast boundary ring
+      this.fxGraphics
+        .circle(m.x, m.y, m.radius)
+        .fill({ color: col, alpha: 0.05 + t * 0.1 })
+        .stroke({ width: 1.6, color: col, alpha: 0.36 + t * 0.48 });
+      // Contracting impact ring
+      const innerR = Math.max(6, m.radius * (1 - t));
+      this.fxGraphics
+        .circle(m.x, m.y, innerR)
+        .stroke({ width: 2.2, color: 0xffe699, alpha: 0.5 + t * 0.45 });
+      // Descending diagonal meteor streak in final 45% of delay
+      if (t > 0.5) {
+        const fall = (t - 0.5) / 0.5;
+        const startX = m.x + 150 * (1 - fall);
+        const startY = m.y - 260 * (1 - fall);
+        this.fxGraphics
+          .moveTo(startX + 42, startY - 72)
+          .lineTo(startX, startY)
+          .stroke({ width: 6, color: col, alpha: 0.55, cap: 'round' });
+        this.fxGraphics
+          .moveTo(startX + 26, startY - 44)
+          .lineTo(startX, startY)
+          .stroke({ width: 2.6, color: 0xffffff, alpha: 0.92, cap: 'round' });
+      }
+    }
 
     // Persistent bioluminescent Starbloom Mist zones
     for (let i = 0; i < lightPools.length; i++) {

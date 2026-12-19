@@ -42,6 +42,7 @@ export class Player extends PlayerModel {
 
     if (spawnGhost) {
       this.renderer.spawnGhost(this);
+      particles?.emitDashAfterimage?.(this.x, this.y, this.spiritColorHex, 0.54);
     }
     this.renderer.updatePointerGlow(dt, pointerGlow);
 
